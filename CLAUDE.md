@@ -14,6 +14,9 @@ perfil e dashboard como domínio de referência: ao criar algo novo, copie o for
 - `docs/PATTERNS/API-DESIGN.md`: desenho da API e a matriz de rotas.
 - `docs/PATTERNS/FRONTEND-ARCH.md`: colocation, dados, sessão, formulários.
 - `docs/DESIGN-SYSTEM.md`: tokens, tipografia, componentes.
+- `docs/MODULOS.md`: core e módulos opcionais (`notificacoes`, `chat`), o `modulos.json` e os
+  marcadores `@modulo:<nome>` nos arquivos do core. Mexeu num ponto de ligação de módulo: marque o
+  trecho e gere um projeto sem o módulo para rodar os gates.
 - Skills em `.agents/skills/` (`.claude/skills` aponta para lá): `backend-domain` para endpoint ou
   recurso novo, `new-screen` para tela nova, `react-router` para dúvida do framework.
 
@@ -32,6 +35,7 @@ bun run format:check  # prettier --check (roda no CI)
 bun run test          # vitest em watch
 bun run test:run      # vitest uma vez (roda no CI)
 bun run test:e2e      # playwright contra o build de produção, porta 4173 (roda no CI)
+bun run modulos       # cria projeto com os módulos escolhidos e atualiza por módulo (docs/MODULOS.md)
 ```
 
 Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`, `typecheck`,

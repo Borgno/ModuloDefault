@@ -1,5 +1,4 @@
-import { Bell, LogOut, Moon, User as UserIcon } from "lucide-react";
-import { useState } from "react";
+import { LogOut, Moon, User as UserIcon } from "lucide-react";
 import { Link } from "react-router";
 import {
   DropdownMenu,
@@ -13,7 +12,11 @@ import { ROLE_LABELS } from "~/lib/labels";
 import { useTheme } from "~/lib/theme";
 import { cn } from "~/lib/utils";
 import type { User } from "~/types/user";
+// @modulo:notificacoes
+import { Bell } from "lucide-react";
+import { useState } from "react";
 import { NotificationSettingsDialog } from "./NotificationSettingsDialog";
+// @modulo:fim
 
 type ProfileMenuProps = {
   user: User;
@@ -55,7 +58,9 @@ export function ProfileMenu({
 }: ProfileMenuProps) {
   const { theme, toggleTheme } = useTheme();
   const dark = theme === "dark";
+  // @modulo:notificacoes
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  // @modulo:fim
 
   return (
     <>
@@ -65,8 +70,10 @@ export function ProfileMenu({
           side={side}
           align={align}
           className="w-64 p-1.5"
+          // @modulo:notificacoes
           // Notificações abre uma janela: o foco fica nela, e não volta para o gatilho do menu.
           onCloseAutoFocus={(event) => notificationsOpen && event.preventDefault()}
+          // @modulo:fim
         >
           <DropdownMenuLabel className="mb-1 rounded-lg bg-muted px-3 py-2.5 font-normal">
             <p className="truncate text-sm font-bold text-foreground">{user.fullName}</p>
@@ -96,6 +103,7 @@ export function ProfileMenu({
             </Link>
           </DropdownMenuItem>
 
+          {/* @modulo:notificacoes */}
           <DropdownMenuItem
             onSelect={() => setNotificationsOpen(true)}
             className="gap-2.5 px-3 py-2"
@@ -103,6 +111,7 @@ export function ProfileMenu({
             <Bell />
             Notificações
           </DropdownMenuItem>
+          {/* @modulo:fim */}
 
           <DropdownMenuSeparator />
 
@@ -112,7 +121,9 @@ export function ProfileMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {/* @modulo:notificacoes */}
       <NotificationSettingsDialog open={notificationsOpen} onOpenChange={setNotificationsOpen} />
+      {/* @modulo:fim */}
     </>
   );
 }

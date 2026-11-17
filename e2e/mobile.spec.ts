@@ -50,5 +50,6 @@ test("no celular, a lista vira cards: ordena pelo select e abre o drawer em tela
   const drawer = page.getByRole("dialog", { name: "Administrador" });
   await expect(drawer).toBeVisible();
   const box = await drawer.boundingBox();
-  expect(box?.width).toBe(390);
+  // Medida durante a animação de entrada pode vir com fração de pixel.
+  expect(box?.width).toBeCloseTo(390, 0);
 });

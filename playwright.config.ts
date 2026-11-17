@@ -1,6 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
+// @modulo:notificacoes
+import webpush from "web-push";
+// @modulo:fim
 
 const PORT = 4173;
+
+// @modulo:notificacoes
+// O build roda em produção, que exige o par VAPID. Um par novo a cada execução, sem chave no código.
+const vapid = webpush.generateVAPIDKeys();
+// @modulo:fim
 
 // Roda contra o build de produção (SPA e API na mesma origem), como no deploy.
 export default defineConfig({
@@ -22,10 +30,10 @@ export default defineConfig({
       PORT: String(PORT),
       SESSION_SECRET: "e2e-secret-with-at-least-32-characters",
       SEED_PASSWORD: "e2e-password",
-      // Par só do E2E, sem valor fora dele.
-      VAPID_PUBLIC_KEY:
-        "BJ1BVgLwITw0_FFU5rOb0MUNnIorGa-UO0jEUiirMloIaERRjqbDp7QD9tZ5P2QsNnHurZzMlwPExluJoAZCllo",
-      VAPID_PRIVATE_KEY: "fdhgefuqC5yut1Z6vrq7MnylScpKQAIPK7q7MCgMZ_g",
+      // @modulo:notificacoes
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      // @modulo:fim
     },
   },
 });

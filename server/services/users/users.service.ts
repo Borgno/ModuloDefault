@@ -3,7 +3,9 @@ import { ApiProblem } from "../../lib/problem";
 import { ROLES, store, type RoleCode, type UserRecord } from "../../lib/memoryStore";
 import { inPeriod, matchesTerm, parseSearch, type SearchFilter } from "../../lib/search";
 import { recordAudit } from "../audit/audit.service";
+// @modulo:notificacoes
 import { notifyUser } from "../notifications/notifications.service";
+// @modulo:fim
 import { generateTemporaryPassword, hashPassword, verifyPassword } from "../auth/password.service";
 import { paginate, sortBy } from "../pagination";
 
@@ -216,7 +218,9 @@ export function updateUser(
     });
   }
   const roleChanged = patch.role !== undefined && patch.role !== user.role;
+  // @modulo:notificacoes
   const reactivated = patch.active === true && !user.active;
+  // @modulo:fim
   if (patch.role !== undefined && roleChanged) {
     const from = user.role;
     user.role = patch.role;
@@ -242,6 +246,7 @@ export function updateUser(
 
   user.updatedAt = new Date();
 
+  // @modulo:notificacoes
   // Exemplo de uso das notificações: a pessoa fica sabendo do que um admin mudou na conta dela. Cada
   // projeto chama o notifyUser dos próprios eventos.
   if (id !== actorId && user.active && roleChanged) {
@@ -260,6 +265,7 @@ export function updateUser(
       senderName: store.users.get(actorId)?.fullName,
     });
   }
+  // @modulo:fim
 
   return toPublicUser(user);
 }

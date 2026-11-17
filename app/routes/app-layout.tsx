@@ -2,14 +2,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Outlet, redirect, useLocation, useMatches, useNavigate } from "react-router";
 import { MobileNav } from "~/components/layout/MobileNav";
+import { Sidebar, SIDEBAR_MODES, type SidebarMode } from "~/components/layout/Sidebar";
+import { SingleTabGate } from "~/components/layout/SingleTabGate";
+import { TopProgress } from "~/components/layout/TopProgress";
+// @modulo:notificacoes
 import { NotificationBanner } from "~/components/layout/NotificationBanner";
 import {
   leaveNotifications,
   NotificationConnection,
 } from "~/components/layout/NotificationConnection";
-import { Sidebar, SIDEBAR_MODES, type SidebarMode } from "~/components/layout/Sidebar";
-import { SingleTabGate } from "~/components/layout/SingleTabGate";
-import { TopProgress } from "~/components/layout/TopProgress";
+// @modulo:fim
 import { isUnauthorized } from "~/lib/api";
 import { loginPath, logout, markSignedOut, meQuery, requireSessionUser } from "~/lib/auth";
 import type { Route } from "./+types/app-layout";
@@ -102,7 +104,9 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
   async function handleLogout() {
     loggingOut.current = true;
+    // @modulo:notificacoes
     leaveNotifications();
+    // @modulo:fim
     await logout();
     navigate("/login", { replace: true });
   }
@@ -110,7 +114,9 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   return (
     <SingleTabGate>
       <TopProgress />
+      {/* @modulo:notificacoes */}
       {user && <NotificationConnection user={user} />}
+      {/* @modulo:fim */}
       <div className="flex h-dvh w-screen overflow-hidden">
         {user && (
           <div className="hidden md:flex">
@@ -126,7 +132,9 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
           {fullBleed ? (
             // pb-[...] no mobile: espaço para a barra de navegação inferior.
             <div className="flex min-h-0 flex-1 flex-col pb-[72px] md:pb-0">
+              {/* @modulo:notificacoes */}
               <NotificationBanner className="mb-0 rounded-none border-x-0 border-t-0" />
+              {/* @modulo:fim */}
               <div className="min-h-0 flex-1">
                 <Outlet />
               </div>
@@ -134,7 +142,9 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
           ) : (
             // pb-24 no mobile: espaço para a barra de navegação inferior.
             <div className="mx-auto w-full max-w-7xl p-4 pb-24 md:p-6">
+              {/* @modulo:notificacoes */}
               <NotificationBanner />
+              {/* @modulo:fim */}
               <Outlet />
             </div>
           )}

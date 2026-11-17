@@ -33,6 +33,7 @@ export type AuditEventRecord = {
   createdAt: Date;
 };
 
+// @modulo:notificacoes
 export type NotificationRecord = {
   id: string;
   userId: string;
@@ -52,7 +53,9 @@ export type NotificationRecord = {
 
 // Silêncio dos avisos de um usuário. `until` null: para sempre.
 export type MuteRecord = { until: Date | null };
+// @modulo:fim
 
+// @modulo:chat
 export type ConversationRecord = {
   id: string;
   // "direct": duas pessoas; "group": nome e várias pessoas.
@@ -96,7 +99,9 @@ export type MemberStateRecord = {
   // Última reação de outra pessoa a uma mensagem dela, para a prévia da lista. Some quando ela lê.
   lastReaction: { authorId: string; emoji: string; messageId: string; createdAt: Date } | null;
 };
+// @modulo:fim
 
+// @modulo:notificacoes
 // Inscrição de Web Push de um navegador, presa à sessão de login (o `sid` do token). Logout apaga;
 // sessão vencida, reset de senha ou conta desativada (sessionVersion diferente ou active false) apagam
 // no próximo envio.
@@ -114,10 +119,12 @@ export type PushSubscriptionRecord = {
   preferences: unknown;
   createdAt: Date;
 };
+// @modulo:fim
 
 export const store = {
   users: new Map<string, UserRecord>(),
   auditEvents: [] as AuditEventRecord[],
+  // @modulo:notificacoes
   notifications: [] as NotificationRecord[],
   // Por endpoint: o mesmo navegador inscrevendo de novo substitui a inscrição anterior.
   pushSubscriptions: new Map<string, PushSubscriptionRecord>(),
@@ -126,21 +133,28 @@ export const store = {
   vapidKeys: null as { publicKey: string; privateKey: string } | null,
   // Avisos silenciados, por usuário.
   noticeMutes: new Map<string, MuteRecord>(),
+  // @modulo:fim
+  // @modulo:chat
   conversations: new Map<string, ConversationRecord>(),
   // Mensagens de cada conversa, em ordem de seq.
   messages: new Map<string, MessageRecord[]>(),
   // Por `${conversationId}:${userId}`.
   memberStates: new Map<string, MemberStateRecord>(),
+  // @modulo:fim
 };
 
 export function resetStore() {
   store.users.clear();
   store.auditEvents.length = 0;
+  // @modulo:notificacoes
   store.notifications.length = 0;
   store.pushSubscriptions.clear();
   store.vapidKeys = null;
   store.noticeMutes.clear();
+  // @modulo:fim
+  // @modulo:chat
   store.conversations.clear();
   store.messages.clear();
   store.memberStates.clear();
+  // @modulo:fim
 }

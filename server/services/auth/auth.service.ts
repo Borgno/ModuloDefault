@@ -6,7 +6,9 @@ import {
   type PublicUser,
 } from "../users/users.service";
 import { store } from "../../lib/memoryStore";
+// @modulo:notificacoes
 import { dropSessionSubscriptions } from "../notifications/push.service";
+// @modulo:fim
 import { recordFailure, recordSuccess, retryAfterSeconds } from "./loginThrottle.service";
 import { getDummyHash, verifyPassword } from "./password.service";
 import { createSessionToken, readSessionToken, type Session } from "./session.service";
@@ -76,5 +78,8 @@ export function issueSessionToken(userId: string, sessionId: string) {
 // apagado pelo handler mesmo sem sessão válida.
 export function endSession(token: string | undefined) {
   const session = readSessionToken(token);
-  if (session) dropSessionSubscriptions(session.id);
+  if (!session) return;
+  // @modulo:notificacoes
+  dropSessionSubscriptions(session.id);
+  // @modulo:fim
 }

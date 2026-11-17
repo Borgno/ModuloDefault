@@ -59,8 +59,12 @@ export function createApp({
       { name: "Me", description: "O usuário da sessão" },
       { name: "Users", description: "Gestão de usuários (admin)" },
       { name: "Audit", description: "Histórico de ações (admin)" },
+      // @modulo:notificacoes
       { name: "Notifications", description: "Notificações do usuário, stream e Web Push" },
+      // @modulo:fim
+      // @modulo:chat
       { name: "Chat", description: "Conversas entre os usuários, de duas pessoas ou em grupo" },
+      // @modulo:fim
     ],
   });
   v1.get("/docs", swaggerUI({ url: `${API_V1}/openapi.json` }));

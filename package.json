@@ -19,7 +19,8 @@
     "format:check": "prettier --check .",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "modulos": "tsx server/scripts/modulos.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.1",

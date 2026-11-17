@@ -8,7 +8,9 @@ export default [
   layout("routes/app-layout.tsx", [
     index("routes/dashboard/route.tsx"),
     route("users", "routes/users/route.tsx"),
+    // @modulo:chat
     route("chat", "routes/chat/route.tsx"),
+    // @modulo:fim
     route("profile", "routes/profile.tsx"),
     route("*", "routes/not-found.tsx"),
   ]),

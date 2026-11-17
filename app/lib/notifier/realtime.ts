@@ -1,5 +1,7 @@
-import type { Conversation, Message } from "~/types/chat";
 import type { AppNotification, NoticeMute } from "~/types/notification";
+// @modulo:chat
+import type { Conversation, Message } from "~/types/chat";
+// @modulo:fim
 
 // Stream SSE de GET /api/v1/events, aberto enquanto há sessão, em qualquer tela.
 // O EventSource reconecta sozinho em queda de rede, mas desiste em resposta de erro (502 no deploy,
@@ -8,9 +10,7 @@ import type { AppNotification, NoticeMute } from "~/types/notification";
 
 export type RealtimeEvent =
   | { type: "notification"; notification: AppNotification; unread: number }
-  | { type: "read"; ids: string[] | null; unread: number }
-  | { type: "unread"; unread: number }
-  | ({ type: "noticeMute" } & NoticeMute)
+  // @modulo:chat
   | { type: "conversation"; conversation: Conversation }
   | { type: "message"; message: Message; conversation: Conversation }
   | {
@@ -19,16 +19,22 @@ export type RealtimeEvent =
       conversation: Conversation;
       // Só quando é de outra pessoa a uma mensagem sua.
       reaction: { authorName: string; emoji: string; text: string } | null;
-    };
+    }
+  // @modulo:fim
+  | { type: "read"; ids: string[] | null; unread: number }
+  | { type: "unread"; unread: number }
+  | ({ type: "noticeMute" } & NoticeMute);
 
 const EVENT_TYPES = [
   "notification",
   "read",
   "unread",
   "noticeMute",
+  // @modulo:chat
   "conversation",
   "message",
   "reaction",
+  // @modulo:fim
 ] as const;
 
 type Options = {

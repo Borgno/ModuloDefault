@@ -92,7 +92,9 @@ export function dropSessionSubscriptions(sessionId: string) {
 }
 
 // Troca da própria senha: a sessão continua (cookie reemitido), com o sessionVersion novo.
-export function renewSessionSubscriptions(sessionId: string, sessionVersion: number) {
+export function renewSessionSubscriptions(sessionId: string, userId: string) {
+  const sessionVersion = store.users.get(userId)?.sessionVersion;
+  if (sessionVersion === undefined) return;
   for (const subscription of store.pushSubscriptions.values()) {
     if (subscription.sessionId === sessionId) subscription.sessionVersion = sessionVersion;
   }
