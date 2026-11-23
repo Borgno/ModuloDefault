@@ -83,9 +83,10 @@
   --popover-foreground: #f3f5f8;
 
   /* #0066ff fica abaixo de 4:1 sobre o card escuro. Este azul passa de 4,5:1 como texto em todas as
-     superfícies, e por ser claro o texto do botão preenchido é escuro (6,4:1), não branco. */
+     superfícies. O que fica sobre ele (logo, texto do botão preenchido, contadores) segue branco
+     como no tema claro. */
   --primary: #4d94ff;
-  --primary-foreground: #0b0e13;
+  --primary-foreground: #ffffff;
   --primary-glow: rgba(77, 148, 255, 0.16);
 
   --secondary: rgba(255, 255, 255, 0.08);
@@ -103,7 +104,7 @@
   --sidebar: #171c24;
   --sidebar-foreground: #f3f5f8;
   --sidebar-primary: #4d94ff;
-  --sidebar-primary-foreground: #0b0e13;
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: rgba(255, 255, 255, 0.08);
   --sidebar-accent-foreground: #f3f5f8;
   --sidebar-border: rgba(255, 255, 255, 0.1);

@@ -110,7 +110,7 @@ async function main() {
     where: { code: "admin" },
   });
   await prisma.user.update({
-    where: { email: "admin@local.test" },
+    where: { email: "admin@borgno.local" },
     data: { roles: { connect: { id: admin.id } } },
   });
 }

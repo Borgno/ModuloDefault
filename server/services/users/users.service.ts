@@ -92,19 +92,24 @@ async function insertUser(input: {
   return user;
 }
 
-// Usuários da subida: um admin e um comum, com a mesma senha de SEED_PASSWORD.
-export async function seedUsers(password: string) {
+// Usuários de desenvolvimento e teste, os mesmos em todos os sistemas. Nunca existem em produção: o
+// start só chama o seed fora dela.
+export const SEED_PASSWORD = "test1234";
+export const SEED_ADMIN_EMAIL = "admin@borgno.local";
+export const SEED_USER_EMAIL = "user@borgno.local";
+
+export async function seedUsers() {
   await insertUser({
-    email: "admin@local.test",
+    email: SEED_ADMIN_EMAIL,
     fullName: "Administrador",
-    password,
+    password: SEED_PASSWORD,
     role: "admin",
     mustChangePassword: false,
   });
   await insertUser({
-    email: "user@local.test",
+    email: SEED_USER_EMAIL,
     fullName: "Usuário Comum",
-    password,
+    password: SEED_PASSWORD,
     role: "user",
     mustChangePassword: false,
   });

@@ -37,16 +37,19 @@ Requisitos: Node.js 22.22 ou superior e bun 1.4.2 (fixado em `packageManager`).
 
 ```bash
 bun install
-cp .env.example .env   # SESSION_SECRET (openssl rand -base64 48), SEED_PASSWORD e o par VAPID
+cp .env.example .env   # SESSION_SECRET (openssl rand -base64 48) e o par VAPID
 bun run dev            # front em http://localhost:3000, API em :3001
 ```
 
-Todo start recria dois usuários, com a senha de `SEED_PASSWORD`:
+Em dev e teste, todo start recria os dois usuários de teste, os mesmos em todos os sistemas:
 
-| E-mail             | Role  |
-| :----------------- | :---- |
-| `admin@local.test` | admin |
-| `user@local.test`  | user  |
+| E-mail               | Senha      | Role  |
+| :------------------- | :--------- | :---- |
+| `admin@borgno.local` | `test1234` | admin |
+| `user@borgno.local`  | `test1234` | user  |
+
+Em produção (`NODE_ENV=production`) o seed não roda e esses usuários não existem. Sem banco, o
+Default em produção não tem usuário: o primeiro admin é responsabilidade de cada projeto derivado.
 
 Um restart do servidor apaga o que foi criado pela tela.
 
@@ -114,7 +117,7 @@ A arquitetura em uma frase de cada lado: no servidor, **só `services/` acessa d
 
 `Dockerfile` multi-stage: build com bun e Node, runtime `node:24-alpine` como usuário `node`, com
 `HEALTHCHECK` em `/api/health`. O `docker-compose.yml` é o do Dokploy: sem `ports:` publicadas, o
-domínio é cadastrado na aba Domains. Variáveis obrigatórias: `SESSION_SECRET`, `SEED_PASSWORD`, `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (`bunx web-push generate-vapid-keys`).
+domínio é cadastrado na aba Domains. Variáveis obrigatórias: `SESSION_SECRET`, `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (`bunx web-push generate-vapid-keys`).
 
 Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em Conventional Commits.
 
@@ -124,7 +127,7 @@ Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em 
    `bun run modulos novo ../MeuProjeto --com chat --nome meu-projeto`. Sem `--com`, vem só o core.
    Notificações e chat são opcionais (guia em [docs/MODULOS.md](docs/MODULOS.md)).
 2. Troque o nome em `app/config/app.ts` e no título do contrato em `server/app.ts`.
-3. O `.env` de dev já sai pronto (admin@local.test, senha 12345678). Em staging e produção, gere um
+3. O `.env` de dev já sai pronto (admin@borgno.local, senha test1234). Em staging e produção, gere um
    `SESSION_SECRET` novo por ambiente.
 4. Crie o secret `RELEASE_PLEASE_TOKEN` no repositório, para o PR de release rodar o CI.
 5. Para trazer correções do Default depois: `bun run modulos atualizar ../MeuProjeto [módulo]`, que

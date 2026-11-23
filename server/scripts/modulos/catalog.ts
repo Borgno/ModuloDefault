@@ -150,10 +150,8 @@ export function addDependencies(project: string, fromDefault: string, deps: stri
 
 export const hashOf = (content: Buffer) => createHash("sha256").update(content).digest("hex");
 
-// .env de dev a partir do .env.example do projeto: segredo de sessão aleatório e a senha de dev do
-// admin@local.test. Fica fora do git (está no .gitignore) e fora do lock.
+// .env de dev a partir do .env.example do projeto, com segredo de sessão aleatório. Fica fora do git
+// (está no .gitignore) e fora do lock.
 export function devEnv(example: string, secret = randomBytes(48).toString("base64")): string {
-  return example
-    .replace(/^SESSION_SECRET=.*$/m, `SESSION_SECRET=${secret}`)
-    .replace(/^SEED_PASSWORD=.*$/m, "SEED_PASSWORD=12345678");
+  return example.replace(/^SESSION_SECRET=.*$/m, `SESSION_SECRET=${secret}`);
 }

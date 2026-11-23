@@ -28,7 +28,12 @@ beforeEach(async () => {
 });
 
 const get = (path: string, cookie = admin) => app.request(path, { headers: { Cookie: cookie } });
-const newUser = { email: "ana@local.test", fullName: "Ana", role: "user", password: "inicial-123" };
+const newUser = {
+  email: "ana@borgno.local",
+  fullName: "Ana",
+  role: "user",
+  password: "inicial-123",
+};
 
 async function createAna() {
   const res = await app.request("/api/v1/users", jsonRequest("POST", newUser, admin));
@@ -60,7 +65,7 @@ describe("GET /api/v1/users", () => {
   it("filtra por busca, role e status na query", async () => {
     await createAna();
     const bySearch = (await (await get("/api/v1/users?search=ANA")).json()) as ListBody;
-    expect(bySearch.data.map((u) => u.email)).toEqual(["ana@local.test"]);
+    expect(bySearch.data.map((u) => u.email)).toEqual(["ana@borgno.local"]);
 
     const byRole = (await (await get("/api/v1/users?role=admin")).json()) as ListBody;
     expect(byRole.data.map((u) => u.email)).toEqual([ADMIN_EMAIL]);
@@ -81,12 +86,12 @@ describe("GET /api/v1/users", () => {
 
     expect(await emails("usuario")).toEqual([USER_EMAIL]);
     expect(await emails("cargo:administrador")).toEqual([ADMIN_EMAIL]);
-    expect(await emails("cargo:user email:ana")).toEqual(["ana@local.test"]);
+    expect(await emails("cargo:user email:ana")).toEqual(["ana@borgno.local"]);
     expect(await emails("ate:01/01/2000")).toEqual([]);
 
     findUserByEmail(USER_EMAIL)!.active = false;
     expect(await emails("status:inativo")).toEqual([USER_EMAIL]);
-    expect(await emails("status:ati")).toEqual([ADMIN_EMAIL, "ana@local.test"]);
+    expect(await emails("status:ati")).toEqual([ADMIN_EMAIL, "ana@borgno.local"]);
   });
 
   it("busca com menos de 3 caracteres responde 422", async () => {
@@ -117,7 +122,7 @@ describe("POST /api/v1/users", () => {
     const body = (await res.json()) as UserBody;
     expect(res.headers.get("Location")).toBe(`/api/v1/users/${body.id}`);
     expect(body).toMatchObject({
-      email: "ana@local.test",
+      email: "ana@borgno.local",
       role: "user",
       active: true,
       mustChangePassword: true,
@@ -128,7 +133,7 @@ describe("POST /api/v1/users", () => {
   it("responde 409 EMAIL_TAKEN com o campo, mesmo com maiúsculas", async () => {
     const res = await app.request(
       "/api/v1/users",
-      jsonRequest("POST", { ...newUser, email: "USER@local.test" }, admin),
+      jsonRequest("POST", { ...newUser, email: "USER@borgno.local" }, admin),
     );
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ code: "EMAIL_TAKEN", errors: [{ field: "email" }] });

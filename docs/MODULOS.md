@@ -39,8 +39,9 @@ bun run modulos verificar
   commit não vai para os projetos. `--local` lê a pasta de trabalho, só para testar antes do commit.
 - `atualizar` só mostra o que faria. `--diff` mostra o diff de cada arquivo, e `--aplicar` grava.
 - `--com chat` traz também `notificacoes`, que o chat requer.
-- `novo` gera também o `.env` de dev a partir do `.env.example`, com `SESSION_SECRET` aleatório e
-  `SEED_PASSWORD=12345678`. Ele fica fora do git e do lock.
+- `novo` gera também o `.env` de dev a partir do `.env.example`, com `SESSION_SECRET` aleatório. Ele
+  fica fora do git e do lock. Os usuários de teste vêm do seed (`admin@borgno.local` e
+  `user@borgno.local`, senha `test1234`).
 
 ## O lock do projeto
 

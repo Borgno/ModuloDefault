@@ -10,7 +10,7 @@ import { APP_NAME } from "~/config/app";
 import { useListParams } from "~/hooks/useListParams";
 import { useListSearch } from "~/hooks/useListSearch";
 import { meQuery, requireRole } from "~/lib/auth";
-import { formatDateTime } from "~/lib/format";
+import { formatDateTime, formatTimeAgo } from "~/lib/format";
 import { queryClient } from "~/lib/queryClient";
 import type { SearchKey } from "~/lib/search";
 import type { User } from "~/types/user";
@@ -40,6 +40,7 @@ const columns: Column<User>[] = [
     key: "name",
     header: "Nome",
     sortField: "fullName",
+    sortLabels: ["Nome A–Z", "Nome Z–A"],
     cell: (user) => (
       <div>
         <p className="font-bold">{user.fullName}</p>
@@ -53,16 +54,38 @@ const columns: Column<User>[] = [
     key: "lastLoginAt",
     header: "Último acesso",
     sortField: "lastLoginAt",
+    sortLabels: ["Acesso mais antigo", "Acesso mais recente"],
     cell: (user) => <span className="font-mono text-xs">{formatDateTime(user.lastLoginAt)}</span>,
   },
   {
     key: "createdAt",
     header: "Criado em",
     sortField: "createdAt",
+    sortLabels: ["Criado há mais tempo", "Criado mais recente"],
     hideOnMobile: true,
     cell: (user) => <span className="font-mono text-xs">{formatDateTime(user.createdAt)}</span>,
   },
 ];
+
+// Card do celular em duas linhas: nome com o cargo à direita, e embaixo e-mail e último acesso. O
+// status só aparece quando foge do normal (inativo ou troca de senha pendente).
+function UserMobileCard({ user }: { user: User }) {
+  const unusual = !user.active || user.mustChangePassword;
+  return (
+    <div className="min-w-0 space-y-1">
+      <div className="flex items-center justify-between gap-3">
+        <p className="truncate font-bold">{user.fullName}</p>
+        <RoleBadge role={user.role} />
+      </div>
+      <p className="flex items-center gap-1.5 font-inter text-xs text-muted-foreground">
+        <span className="min-w-0 truncate">{user.email}</span>
+        <span aria-hidden>·</span>
+        <span className="shrink-0">{formatTimeAgo(user.lastLoginAt, "nunca acessou")}</span>
+      </p>
+      {unusual && <StatusBadge user={user} />}
+    </div>
+  );
+}
 
 // Chaves da URL que são filtro da lista: dão o contador e o "Limpar filtros" do FilterButton.
 const FILTERS = ["role", "active"] as const;
@@ -103,7 +126,7 @@ export default function UsersPage() {
       <DataTable
         search={{
           ...search,
-          placeholder: "Buscar por nome ou e-mail",
+          placeholder: "Buscar usuário",
           keys: SEARCH_KEYS,
           periodLabel: "Período de criação",
         }}
@@ -138,6 +161,8 @@ export default function UsersPage() {
           </FilterButton>
         }
         columns={columns}
+        mobileCard={(user) => <UserMobileCard user={user} />}
+        countLabel={["usuário", "usuários"]}
         rows={list.data?.data}
         rowKey={(user) => user.id}
         rowLabel={(user) => `Abrir ${user.fullName}`}

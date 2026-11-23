@@ -149,16 +149,14 @@ test("a busca filtra a lista pela API e fica na URL", async ({ page }) => {
   await expect(page.getByRole("row", { name: /Administrador/ })).toBeVisible();
 
   // Busca pelo e-mail: outro teste da rodada renomeia o usuário comum.
-  await page.getByRole("searchbox", { name: "Buscar por nome ou e-mail" }).fill("user@local");
-  await expect(page).toHaveURL(/search=user%40local|search=user@local/);
+  await page.getByRole("searchbox", { name: "Buscar usuário" }).fill("user@borgno");
+  await expect(page).toHaveURL(/search=user%40borgno|search=user@borgno/);
   await expect(page.getByRole("row", { name: /Abrir/ })).toHaveCount(1);
   await expect(page.getByRole("row", { name: "Abrir Administrador" })).toHaveCount(0);
 
   // O termo sobrevive ao reload.
   await page.reload();
-  await expect(page.getByRole("searchbox", { name: "Buscar por nome ou e-mail" })).toHaveValue(
-    "user@local",
-  );
+  await expect(page.getByRole("searchbox", { name: "Buscar usuário" })).toHaveValue("user@borgno");
 });
 
 test("todo select tem busca: filtra as opções e escolhe", async ({ page }) => {
@@ -211,7 +209,7 @@ test("o botão de filtros conta os ativos e limpa todos de uma vez", async ({ pa
 test("a busca aceita campo:valor e o período escrito pelo painel", async ({ page }) => {
   await loginAsAdmin(page);
   await page.goto("/users");
-  const box = page.getByRole("searchbox", { name: "Buscar por nome ou e-mail" });
+  const box = page.getByRole("searchbox", { name: "Buscar usuário" });
 
   // O painel insere a chave; o valor curto avisa, o completo filtra.
   await page.getByRole("button", { name: "Campos e período da busca" }).click();
@@ -224,7 +222,7 @@ test("a busca aceita campo:valor e o período escrito pelo painel", async ({ pag
   await expect(page).toHaveURL(/search=cargo%3Aadministrador/);
   // Outros testes da rodada criam admins: o que importa é o usuário comum sair.
   await expect(page.getByRole("row", { name: "Abrir Administrador" })).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "user@local.test" })).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: "user@borgno.local" })).toHaveCount(0);
 
   // Período no passado: ninguém foi criado antes de 2000.
   await page.getByRole("button", { name: "Campos e período da busca" }).click();

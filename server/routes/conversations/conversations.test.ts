@@ -60,13 +60,13 @@ beforeEach(async () => {
     "/api/v1/users",
     jsonRequest(
       "POST",
-      { email: "carla@local.test", fullName: "Carla", role: "user", password: SEED_PASSWORD },
+      { email: "carla@borgno.local", fullName: "Carla", role: "user", password: SEED_PASSWORD },
       admin,
     ),
   );
   thirdId = ((await res.json()) as { id: string }).id;
   store.users.get(thirdId)!.mustChangePassword = false;
-  third = await loginAs(app, "carla@local.test");
+  third = await loginAs(app, "carla@borgno.local");
 });
 
 const api = async <T>(cookie: string, method: string, path: string, body?: unknown) => {

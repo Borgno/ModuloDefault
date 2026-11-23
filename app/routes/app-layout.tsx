@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Outlet, redirect, useLocation, useMatches, useNavigate } from "react-router";
+import { GlobalSearchProvider } from "~/components/layout/GlobalSearch";
 import { MobileNav } from "~/components/layout/MobileNav";
 import { Sidebar, SIDEBAR_MODES, type SidebarMode } from "~/components/layout/Sidebar";
 import { SingleTabGate } from "~/components/layout/SingleTabGate";
@@ -111,8 +112,8 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     navigate("/login", { replace: true });
   }
 
-  return (
-    <SingleTabGate>
+  const content = (
+    <>
       <TopProgress />
       {/* @modulo:notificacoes */}
       {user && <NotificationConnection user={user} />}
@@ -151,6 +152,12 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         </main>
         {user && <MobileNav user={user} onLogout={handleLogout} />}
       </div>
+    </>
+  );
+
+  return (
+    <SingleTabGate>
+      {user ? <GlobalSearchProvider user={user}>{content}</GlobalSearchProvider> : content}
     </SingleTabGate>
   );
 }

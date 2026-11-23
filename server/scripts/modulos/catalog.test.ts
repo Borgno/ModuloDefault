@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import { addDependencies, devEnv, processPackageJson } from "./catalog";
 
 describe("devEnv", () => {
-  it("preenche o segredo de sessão e a senha de dev, e mantém o resto", () => {
-    const example =
-      "PORT=3000\n# comentário\nSESSION_SECRET=\nSEED_PASSWORD=\nVAPID_SUBJECT=mailto:x\n";
+  it("preenche o segredo de sessão e mantém o resto", () => {
+    const example = "PORT=3000\n# comentário\nSESSION_SECRET=\nVAPID_SUBJECT=mailto:x\n";
     expect(devEnv(example, "segredo")).toBe(
-      "PORT=3000\n# comentário\nSESSION_SECRET=segredo\nSEED_PASSWORD=12345678\nVAPID_SUBJECT=mailto:x\n",
+      "PORT=3000\n# comentário\nSESSION_SECRET=segredo\nVAPID_SUBJECT=mailto:x\n",
     );
   });
 

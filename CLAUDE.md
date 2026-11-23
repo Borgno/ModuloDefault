@@ -69,7 +69,7 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 ### Dados e sessão
 
 - Sem banco nesta etapa: `server/lib/memoryStore.ts` guarda os dados em memória, e o start recria os
-  usuários do seed (`SEED_PASSWORD`). Só `server/services/` importa o store. Quando o banco entrar, a
+  usuários do seed fora de produção. Só `server/services/` importa o store. Quando o banco entrar, a
   troca fica nos services.
 - Sessão: cookie `session` HttpOnly com `{ sub, sid, ver, exp }` assinado por HMAC (`SESSION_SECRET`). O
   `requireAuth` (`server/middleware/auth.ts`) relê o usuário a cada request, então role e status valem
@@ -166,6 +166,12 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 - Botão: `variant="default"` é outline e preenche no hover; `variant="solid"` só para a ação de maior
   prioridade da tela.
 - Tela nova: `PageHeader` no topo, item em `app/config/navigation.ts` (com `roles` se for restrita).
+- Busca global (Ctrl+K, ⌘K no Mac, e o botão "Buscar" na sidebar e na barra inferior) acha as telas
+  do menu e os registros das fontes em `app/config/search.ts`. No template a fonte são os usuários;
+  cada projeto troca ou soma as fontes do seu domínio, com a mesma gramática de busca da lista.
+- Busca global (Ctrl+K, ⌘K no Mac, e o botão "Buscar" na sidebar e na barra inferior) acha as telas
+  do menu e os registros das fontes em `app/config/search.ts`. No template a fonte são os usuários;
+  cada projeto troca ou soma as fontes do seu domínio, com a mesma gramática de busca da lista.
 - Toda lista é pesquisável: o `DataTable` exige `search` e mostra busca e filtros dentro do card, e a
   rota da API aceita `?search=`. Os filtros vão num `FilterButton` (popover com contador e "Limpar
   filtros"), cada um num `FilterField`. O valor padrão de um filtro fica fora da URL.

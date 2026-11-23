@@ -1,8 +1,9 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-export const PASSWORD = "e2e-password";
-export const ADMIN = { email: "admin@local.test", password: PASSWORD };
-export const USER = { email: "user@local.test", password: PASSWORD };
+// Usuários do seed de dev e teste, os mesmos em todos os sistemas.
+export const PASSWORD = "test1234";
+export const ADMIN = { email: "admin@borgno.local", password: PASSWORD };
+export const USER = { email: "user@borgno.local", password: PASSWORD };
 
 export async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
@@ -18,7 +19,7 @@ export async function loginAsAdmin(page: Page) {
 
 // E-mail único por teste: os dados ficam em memória e são compartilhados entre os testes da rodada.
 export function uniqueEmail(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}@local.test`;
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}@borgno.local`;
 }
 
 export async function createUser(

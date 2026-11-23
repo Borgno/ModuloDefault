@@ -35,13 +35,13 @@ describe("POST /api/v1/sessions", () => {
   });
 
   it("aceita e-mail com maiúsculas e espaços", async () => {
-    const res = await login("  Admin@Local.Test ", SEED_PASSWORD);
+    const res = await login("  Admin@Borgno.Local ", SEED_PASSWORD);
     expect(res.status).toBe(201);
   });
 
   it("responde igual para senha errada e para e-mail inexistente", async () => {
     const wrongPassword = await login(ADMIN_EMAIL, "senha-errada");
-    const unknownEmail = await login("ninguem@local.test", "senha-errada");
+    const unknownEmail = await login("ninguem@borgno.local", "senha-errada");
     expect(wrongPassword.status).toBe(401);
     expect(unknownEmail.status).toBe(401);
     expect(await wrongPassword.json()).toEqual(await unknownEmail.json());

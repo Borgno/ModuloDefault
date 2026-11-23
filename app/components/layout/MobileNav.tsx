@@ -4,6 +4,7 @@ import { visibleNavigation, type NavItem } from "~/config/navigation";
 import { formatCounter, useNavCounter } from "~/hooks/useNavCounter";
 import { cn } from "~/lib/utils";
 import type { User } from "~/types/user";
+import { GlobalSearchButton } from "./GlobalSearch";
 import { ProfileMenu } from "./ProfileMenu";
 
 const itemClass = (isActive: boolean) =>
@@ -52,6 +53,7 @@ export function MobileNav({ user, onLogout }: { user: User; onLogout: () => void
       {items.map((item) => (
         <MobileNavLink key={item.to} item={item} />
       ))}
+      <GlobalSearchButton compact className={itemClass(false)} />
       <ProfileMenu user={user} onLogout={onLogout} side="top" align="end">
         <button
           type="button"

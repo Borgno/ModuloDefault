@@ -124,8 +124,10 @@ O tema escuro é a classe `.dark` no `<html>`, gravada no `localStorage` (`theme
 Abaixo de `md` (768px) a sidebar vira a barra inferior (`MobileNav`) e:
 
 - O `DataTable` vira lista de cards. A primeira coluna é o título do card, e as outras viram pares de
-  rótulo e valor. Coluna secundária sai do card com `hideOnMobile`. A ordenação, que no desktop é o
-  clique no cabeçalho, vira o select "Ordenar por".
+  rótulo e valor. Coluna secundária sai do card com `hideOnMobile`. Quando o padrão fica alto, a
+  página passa `mobileCard` com o card dela (a gestão de usuários usa duas linhas, sem rótulos).
+- Acima dos cards fica uma linha pequena com a contagem (`countLabel`) e a ordenação, que no desktop é
+  o clique no cabeçalho: "2 usuários · Nome A–Z". `sortLabels` na coluna dá o nome das duas direções.
 - O `EntityDrawer` ocupa a largura toda.
 - Altura de tela é `h-dvh`, nunca `h-screen`: no celular o `100vh` conta a barra do navegador e
   esconde o fim da tela.

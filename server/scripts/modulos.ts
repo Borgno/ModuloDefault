@@ -240,7 +240,9 @@ async function cmdNew(dest: string | undefined, flags: Map<string, string | true
   console.log("\nPróximos passos:");
   console.log(`  cd ${dest}`);
   console.log("  git init && bun install && bun run dev");
-  console.log("  o .env de dev já foi gerado: admin@local.test com senha 12345678");
+  console.log(
+    "  o .env de dev já foi gerado; entre com admin@borgno.local ou user@borgno.local, senha test1234",
+  );
   console.log(
     `  troque o nome e os ícones (public/manifest.webmanifest, public/icons/) e o ${LOCK_FILE} vai no git`,
   );

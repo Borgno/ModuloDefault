@@ -1,4 +1,11 @@
-import { ChevronDown, ChevronsUpDown, Layers, PanelLeft, User as UserIcon } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronsUpDown,
+  Layers,
+  PanelLeft,
+  Search,
+  User as UserIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import {
@@ -16,6 +23,7 @@ import { visibleNavigation, type NavItem, type NavSection } from "~/config/navig
 import { formatCounter, useNavCounter } from "~/hooks/useNavCounter";
 import { cn } from "~/lib/utils";
 import type { User } from "~/types/user";
+import { GlobalSearchButton, shortcutLabel, useOpenGlobalSearch } from "./GlobalSearch";
 import { ProfileMenu } from "./ProfileMenu";
 
 export type SidebarMode = "expanded" | "collapsed" | "hover";
@@ -243,6 +251,7 @@ export function Sidebar({ user, mode, onModeChange, onLogout }: SidebarProps) {
   const peeking = mode === "hover" && (hovered || focused || controlMenuOpen || profileMenuOpen);
   const collapsed = mode === "collapsed" || (mode === "hover" && !peeking);
   const onProfile = pathname === "/profile";
+  const openSearch = useOpenGlobalSearch();
 
   // Entrada e saída do ponteiro pelos eventos nativos. O onMouseEnter/onMouseLeave do React é emulado
   // a partir de mouseover/mouseout; quando a sidebar abre, os links são recriados embaixo do ponteiro,
@@ -371,7 +380,7 @@ export function Sidebar({ user, mode, onModeChange, onLogout }: SidebarProps) {
           </DropdownMenu>
         </div>
 
-        <div className="mb-2 shrink-0 border-b border-sidebar-border p-2">
+        <div className="mb-2 shrink-0 space-y-2 border-b border-sidebar-border p-2">
           {collapsed ? (
             <Tooltip>
               <ProfileMenu
@@ -388,6 +397,24 @@ export function Sidebar({ user, mode, onModeChange, onLogout }: SidebarProps) {
             <ProfileMenu user={user} onLogout={onLogout} onOpenChange={setProfileMenuOpen}>
               {profileButton}
             </ProfileMenu>
+          )}
+          {/* Busca global, para quem não conhece o Ctrl+K. Recolhida, só a lupa com o atalho no tooltip. */}
+          {collapsed ? (
+            <WithTooltip label={`Buscar (${shortcutLabel()})`} show>
+              <button
+                type="button"
+                onClick={openSearch}
+                aria-label="Buscar"
+                aria-keyshortcuts="Control+K Meta+K"
+                className="group/item flex w-full justify-center rounded-lg p-1.5 transition-colors duration-200 ease-ui hover:bg-accent"
+              >
+                <IconBox active={false}>
+                  <Search size={14} />
+                </IconBox>
+              </button>
+            </WithTooltip>
+          ) : (
+            <GlobalSearchButton />
           )}
         </div>
 

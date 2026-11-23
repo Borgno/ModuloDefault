@@ -1,7 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { createContext, Fragment, useContext, useId } from "react";
+import { createContext, Fragment, useContext } from "react";
 import { Button } from "~/components/ui/button";
-import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
@@ -23,11 +22,17 @@ export type Column<T> = {
   cell: (row: T) => React.ReactNode;
   // Campo de ordenação na API. Sem ele, a coluna não ordena.
   sortField?: string;
+  // Nome das duas direções na ordenação do celular, ex.: ["Nome A–Z", "Nome Z–A"]. Sem ele, o
+  // cabeçalho com "(crescente)" e "(decrescente)".
+  sortLabels?: [ascending: string, descending: string];
   className?: string;
   // No celular a tabela vira lista de cards: a primeira coluna é o título do card e as outras viram
   // pares rótulo e valor. Coluna secundária pode sair do card.
   hideOnMobile?: boolean;
 };
+
+// Contagem acima da lista no celular: [singular, plural], ex.: ["usuário", "usuários"].
+type CountLabel = [singular: string, plural: string];
 
 type DataTableProps<T> = {
   search: ListSearch;
@@ -52,6 +57,9 @@ type DataTableProps<T> = {
   rowLabel?: (row: T) => string;
   // Clique direito na linha (menu de ações dela).
   onRowContextMenu?: (row: T) => void;
+  // Card do celular feito pela página, no lugar do título com pares rótulo e valor.
+  mobileCard?: (row: T) => React.ReactNode;
+  countLabel?: CountLabel;
   empty: React.ComponentProps<typeof EmptyState>;
 };
 
@@ -84,40 +92,54 @@ function SortButton({
   );
 }
 
-// Ordenação no celular, onde não há cabeçalho de coluna para clicar: cada coluna ordenável vira duas
-// opções, crescente e decrescente.
-function MobileSort<T>({
+// Linha acima da lista no celular, onde não há cabeçalho de coluna para clicar: a contagem e a
+// ordenação em texto pequeno ("2 usuários · Nome A–Z"). Cada coluna ordenável vira duas opções.
+function MobileListInfo<T>({
   columns,
+  total,
+  countLabel,
   sort,
   onSortChange,
 }: {
   columns: Column<T>[];
+  total?: number;
+  countLabel: CountLabel;
   sort?: string;
-  onSortChange: (sort: string) => void;
+  onSortChange?: (sort: string) => void;
 }) {
-  const id = useId();
-  const options = columns.flatMap((column) =>
-    column.sortField
-      ? [
-          { value: column.sortField, label: `${column.header} (crescente)` },
-          { value: `-${column.sortField}`, label: `${column.header} (decrescente)` },
-        ]
-      : [],
-  );
-  if (options.length === 0) return null;
+  const options = onSortChange
+    ? columns.flatMap((column) => {
+        if (!column.sortField) return [];
+        const [ascending, descending] = column.sortLabels ?? [
+          `${column.header} (crescente)`,
+          `${column.header} (decrescente)`,
+        ];
+        return [
+          { value: column.sortField, label: ascending },
+          { value: `-${column.sortField}`, label: descending },
+        ];
+      })
+    : [];
+  if (total === undefined && options.length === 0) return null;
   return (
-    <div className="flex items-center gap-3 border-b px-6 py-3 md:hidden">
-      <Label htmlFor={id} className="shrink-0 text-xs text-muted-foreground">
-        Ordenar por
-      </Label>
-      <SearchableSelect
-        id={id}
-        value={sort ?? ""}
-        onChange={onSortChange}
-        options={options}
-        searchPlaceholder="Buscar ordenação..."
-        className="flex-1"
-      />
+    <div className="flex items-center gap-1.5 border-b px-6 py-2 text-xs text-muted-foreground md:hidden">
+      {total !== undefined && (
+        <span>
+          <span className="font-mono">{formatNumber(total)}</span>{" "}
+          {total === 1 ? countLabel[0] : countLabel[1]}
+        </span>
+      )}
+      {total !== undefined && options.length > 0 && <span aria-hidden>·</span>}
+      {options.length > 0 && onSortChange && (
+        <SearchableSelect
+          aria-label="Ordenar por"
+          value={sort ?? ""}
+          onChange={onSortChange}
+          options={options}
+          searchPlaceholder="Buscar ordenação..."
+          className="h-auto w-auto gap-1 border-0 bg-transparent px-0 text-xs text-muted-foreground hover:text-foreground"
+        />
+      )}
     </div>
   );
 }
@@ -145,6 +167,8 @@ export function DataTable<T>({
   onRowClick,
   rowLabel,
   onRowContextMenu,
+  mobileCard,
+  countLabel = ["registro", "registros"],
   empty,
 }: DataTableProps<T>) {
   const showSkeleton = isLoading && !rows;
@@ -192,9 +216,13 @@ export function DataTable<T>({
         <EmptyState {...empty} />
       ) : (
         <>
-          {sort !== undefined && onSortChange && (
-            <MobileSort columns={columns} sort={sort} onSortChange={onSortChange} />
-          )}
+          <MobileListInfo
+            columns={columns}
+            total={pagination?.total ?? (showSkeleton ? undefined : rows?.length)}
+            countLabel={countLabel}
+            sort={sort}
+            onSortChange={onSortChange}
+          />
           <VariantContext value="cards">
             <ul aria-label="Registros" className="divide-y md:hidden">
               {showSkeleton
@@ -210,13 +238,17 @@ export function DataTable<T>({
                         {...rowProps(row)}
                         role={onRowClick ? "button" : undefined}
                         className={cn(
-                          "space-y-3 px-6 py-4",
+                          mobileCard ? "px-6 py-3" : "space-y-3 px-6 py-4",
                           onRowClick &&
                             "cursor-pointer transition-colors hover:bg-muted/50 focus-visible:bg-accent focus-visible:outline-none",
                         )}
                       >
-                        <div className="min-w-0">{titleColumn.cell(row)}</div>
-                        {mobileColumns.length > 0 && (
+                        {mobileCard ? (
+                          mobileCard(row)
+                        ) : (
+                          <div className="min-w-0">{titleColumn.cell(row)}</div>
+                        )}
+                        {!mobileCard && mobileColumns.length > 0 && (
                           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
                             {mobileColumns.map((column) => (
                               <Fragment key={column.key}>
@@ -306,10 +338,11 @@ export function DataTable<T>({
       )}
 
       {pagination && pagination.total > 0 && (
-        <div className="flex items-center justify-between border-t px-6 py-3 text-xs text-muted-foreground">
-          <span>
+        <div className="flex items-center justify-end border-t px-6 py-3 text-xs text-muted-foreground md:justify-between">
+          {/* No celular a contagem já está acima da lista. */}
+          <span className="hidden md:inline">
             <span className="font-mono">{formatNumber(pagination.total)}</span>{" "}
-            {pagination.total === 1 ? "registro" : "registros"}
+            {pagination.total === 1 ? countLabel[0] : countLabel[1]}
           </span>
           <div className="flex items-center gap-2">
             <span>

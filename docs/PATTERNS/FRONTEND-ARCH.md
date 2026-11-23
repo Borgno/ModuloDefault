@@ -70,6 +70,12 @@ O prefixo `_` marca o que é privado da rota: nada fora de `routes/<rota>/` impo
   da URL que são filtro, e cada filtro vai num `FilterField`. O valor padrão fica fora da URL (o
   `onChange` grava `null` ao voltar ao padrão), então filtro ativo é chave presente: daí saem o
   contador do botão e o "Limpar filtros". Lista que não é tabela usa `ListToolbar` no topo do card.
+- **Busca global.** Ctrl+K abre o `GlobalSearch` (`app/components/layout/`) em qualquer tela
+  autenticada: telas do menu que o cargo vê e registros das fontes de `app/config/search.ts`. Cada
+  fonte tem `roles`, uma dica e uma query que devolve `{ id, title, detail, to }`, chamando a mesma
+  rota da lista com `?search=` (texto livre e `campo:valor`) a partir de 3 caracteres. A chave da
+  query começa pelo domínio (`["users", "globalSearch", termo]`), então a invalidação da lista vale
+  para a busca. O `to` costuma abrir o drawer pela URL (`/users?userId=`).
 - **Estado de lista na URL** (`useListParams`): busca, filtros, ordenação, página e o item aberto no
   drawer. Sobrevive ao reload, dá para mandar o link, e o voltar do navegador desfaz.
 - Mutations em `useMutation`, invalidando as queries afetadas no `onSuccess`.

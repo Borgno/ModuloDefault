@@ -22,14 +22,14 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "bun run build && bun run start",
+    // O build de produção com NODE_ENV=test: o seed só roda fora de produção.
+    command: "bun run build && NODE_ENV=test node build/api/index.js",
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
       PORT: String(PORT),
       SESSION_SECRET: "e2e-secret-with-at-least-32-characters",
-      SEED_PASSWORD: "e2e-password",
       // @modulo:notificacoes
       VAPID_PUBLIC_KEY: vapid.publicKey,
       VAPID_PRIVATE_KEY: vapid.privateKey,
