@@ -64,11 +64,12 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
 
-  // Acesso a dados só em server/services/. Testes ficam de fora: eles leem o store para conferir o
-  // efeito de uma requisição.
+  // Acesso a dados só nos `*.store.ts` de server/services/: o service tem a regra e fala com o store
+  // pelo contrato do `*.model.ts`. Testes ficam de fora: eles leem o store para conferir o efeito de
+  // uma requisição.
   {
-    files: ["server/routes/**/*.ts", "server/middleware/**/*.ts"],
-    ignores: ["**/*.test.ts"],
+    files: ["server/**/*.ts"],
+    ignores: ["**/*.test.ts", "server/test/**", "server/services/**/*.store.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -76,7 +77,8 @@ export default defineConfig([
           patterns: [
             {
               group: ["**/lib/memoryStore*", "**/lib/prisma*", "@prisma/client"],
-              message: "ARCHITECTURE_VIOLATION: acesso a dados só em server/services/.",
+              message:
+                "ARCHITECTURE_VIOLATION: acesso a dados só nos *.store.ts de server/services/.",
             },
           ],
         },

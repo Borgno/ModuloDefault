@@ -1,9 +1,15 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { loginAsAdmin, newPerson, openProfileMenu, shownNotifications } from "./helpers";
+import {
+  findUserRow,
+  loginAsAdmin,
+  newPerson,
+  openProfileMenu,
+  shownNotifications,
+} from "./helpers";
 
 async function changeRole(admin: Page, name: string, role: "Administrador" | "Usuário") {
   await admin.goto("/users");
-  await admin.getByRole("row", { name: new RegExp(name) }).click();
+  await (await findUserRow(admin, name)).click();
   const drawer = admin.getByRole("dialog", { name });
   await drawer.getByRole("combobox", { name: "Cargo" }).click();
   await admin.getByRole("option", { name: role }).click();

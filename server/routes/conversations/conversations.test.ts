@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { store } from "../../lib/memoryStore";
 import { forgetSquelches } from "../../services/notifications/push.service";
 import { findUserByEmail } from "../../services/users/users.service";
+import { usersStore } from "../../services/users/users.store";
 import {
   ADMIN_EMAIL,
   jsonRequest,
@@ -53,8 +53,8 @@ beforeEach(async () => {
   sent.calls = [];
   admin = await loginAs(app, ADMIN_EMAIL);
   user = await loginAs(app, USER_EMAIL);
-  adminId = findUserByEmail(ADMIN_EMAIL)!.id;
-  userId = findUserByEmail(USER_EMAIL)!.id;
+  adminId = (await findUserByEmail(ADMIN_EMAIL))!.id;
+  userId = (await findUserByEmail(USER_EMAIL))!.id;
   // Terceira pessoa, para os grupos.
   const res = await app.request(
     "/api/v1/users",
@@ -65,7 +65,7 @@ beforeEach(async () => {
     ),
   );
   thirdId = ((await res.json()) as { id: string }).id;
-  store.users.get(thirdId)!.mustChangePassword = false;
+  await usersStore.update(thirdId, { mustChangePassword: false });
   third = await loginAs(app, "carla@borgno.local");
 });
 
@@ -242,7 +242,7 @@ describe("conversas", () => {
   });
 
   it("pessoas para conversar: ativas, sem a própria", async () => {
-    store.users.get(thirdId)!.active = false;
+    await usersStore.update(thirdId, { active: false });
     const res = await api<{ data: { fullName: string }[] }>(user, "GET", "/contacts");
     expect(res.body.data.map((p) => p.fullName)).toEqual(["Administrador"]);
   });

@@ -67,6 +67,11 @@ o `--aplicar` acrescenta ao `package.json` as dependências dele que faltam, com
 (depois, `bun install` no projeto). Os outros arquivos do projeto que têm trecho do módulo novo, como
 as variáveis VAPID do `.env.example`, o relatório só lista.
 
+Os `*.store.ts` de `server/services/` também são `doProjeto`: é neles que o projeto liga o banco dele
+(ver `docs/PATTERNS/BACKEND-ARCH.md`). A regra fica nos `*.service.ts`, que seguem atualizando. Store
+de um módulo que entra depois no projeto é criado pelo `--aplicar` com a versão em memória do Default,
+para o projeto trocar pelo banco.
+
 ## Trecho de módulo dentro de arquivo do core
 
 O que só existe com um módulo instalado fica entre duas linhas de comentário, com o nome dele:
@@ -112,4 +117,6 @@ cd /tmp/so-core && bun install && bun run typecheck && bun run typecheck:api && 
 2. Marque os pontos de ligação no core: rota em `app/routes.ts`, router em `server/routes/index.ts`,
    item em `app/config/navigation.ts`, tag do contrato em `server/app.ts`, coleção no
    `server/lib/memoryStore.ts`.
-3. Rode `verificar` e os gates num projeto gerado sem o módulo.
+3. O acesso a dados do módulo fica no `<nome>.store.ts` dele, com a interface no `<nome>.model.ts`.
+   Liste o store em `doProjeto`.
+4. Rode `verificar` e os gates num projeto gerado sem o módulo.

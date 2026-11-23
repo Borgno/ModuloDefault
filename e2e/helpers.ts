@@ -36,6 +36,15 @@ export async function createUser(
   await expect(dialog).toBeHidden();
 }
 
+// Filtra a lista de usuários pelo termo e devolve a linha. Num projeto com dado real a pessoa criada
+// pelo teste não cai na primeira página (a lista ordena por nome): o teste busca antes de clicar.
+export async function findUserRow(page: Page, term: string) {
+  await page.getByRole("searchbox", { name: "Buscar usuário" }).fill(term);
+  const row = page.getByRole("row", { name: new RegExp(term) });
+  await expect(row).toBeVisible();
+  return row;
+}
+
 // O botão do perfil (sidebar ou barra inferior) abre o menu com tema, meu perfil e sair.
 export const profileButton = (page: Page) => page.getByRole("button", { name: /Menu do perfil/ });
 

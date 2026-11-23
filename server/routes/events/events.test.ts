@@ -10,7 +10,7 @@ let userId: string;
 beforeEach(async () => {
   app = await setupApp();
   user = await loginAs(app, USER_EMAIL);
-  userId = findUserByEmail(USER_EMAIL)!.id;
+  userId = (await findUserByEmail(USER_EMAIL))!.id;
 });
 
 // Lê o stream até juntar `count` eventos (sem os comentários de ping).

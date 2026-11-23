@@ -7,6 +7,7 @@ import {
   loginAsAdmin,
   logout,
   profileButton,
+  findUserRow,
   uniqueEmail,
 } from "./helpers";
 
@@ -15,7 +16,7 @@ test("admin cria usuário e o e-mail repetido aparece no campo", async ({ page }
   const email = uniqueEmail("ana");
   await createUser(page, { fullName: "Ana Teste", email, password: "inicial-123" });
   await expect(page.getByText("Usuário criado")).toBeVisible();
-  await expect(page.getByRole("row", { name: /Ana Teste/ })).toBeVisible();
+  await findUserRow(page, "Ana Teste");
 
   await page.getByRole("button", { name: "Novo usuário" }).click();
   const dialog = page.getByRole("dialog", { name: "Novo usuário" });
@@ -34,7 +35,7 @@ test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) 
     password: "inicial-123",
   });
 
-  await page.getByRole("row", { name: /Bruno Role/ }).click();
+  await (await findUserRow(page, "Bruno Role")).click();
   const drawer = page.getByRole("dialog", { name: "Bruno Role" });
   await expect(drawer).toBeVisible();
   await expect(page).toHaveURL(/userId=/);
@@ -58,7 +59,7 @@ test("reset de senha: a pessoa entra com a temporária e é obrigada a trocar", 
   const email = uniqueEmail("carla");
   await createUser(page, { fullName: "Carla Reset", email, password: "inicial-123" });
 
-  await page.getByRole("row", { name: /Carla Reset/ }).click();
+  await (await findUserRow(page, "Carla Reset")).click();
   const drawer = page.getByRole("dialog", { name: "Carla Reset" });
   await drawer.getByRole("button", { name: "Resetar senha" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Resetar senha" }).click();
@@ -104,7 +105,7 @@ test("desativar derruba a sessão aberta da pessoa em outro navegador", async ({
   await otherPage.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(otherPage).toHaveURL("/");
 
-  await page.getByRole("row", { name: /Davi Ativo/ }).click();
+  await (await findUserRow(page, "Davi Ativo")).click();
   await page
     .getByRole("dialog", { name: "Davi Ativo" })
     .getByRole("button", { name: "Desativar" })

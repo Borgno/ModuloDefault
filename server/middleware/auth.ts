@@ -13,7 +13,7 @@ type RequireAuthOptions = {
 
 export function requireAuth(options: RequireAuthOptions = {}) {
   return createMiddleware<HonoEnv>(async (c, next) => {
-    const resolved = resolveSession(getCookie(c, SESSION_COOKIE));
+    const resolved = await resolveSession(getCookie(c, SESSION_COOKIE));
     if (!resolved) throw new ApiProblem(401, "UNAUTHENTICATED", "Sessão ausente ou expirada.");
     const { user, session } = resolved;
 

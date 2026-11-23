@@ -7,10 +7,10 @@ import { loginAsAdmin, newPerson, openProfileMenu, shownNotifications } from "./
 async function startChat(page: Page, name: string) {
   await page.goto("/chat");
   await page.getByRole("button", { name: "Nova conversa" }).click();
-  await page
-    .getByRole("dialog", { name: "Nova conversa" })
-    .getByRole("button", { name: new RegExp(name) })
-    .click();
+  const dialog = page.getByRole("dialog", { name: "Nova conversa" });
+  // Busca antes: com dado real, a pessoa não está entre as primeiras da lista.
+  await dialog.getByLabel("Buscar pessoa").fill(name);
+  await dialog.getByRole("button", { name: new RegExp(name) }).click();
   await expect(page.getByRole("region", { name: `Conversa com ${name}` })).toBeVisible();
 }
 
@@ -21,6 +21,7 @@ async function startGroup(page: Page, groupName: string, members: string[]) {
   await dialog.getByRole("button", { name: "Grupo", exact: true }).click();
   await dialog.getByLabel("Nome do grupo").fill(groupName);
   for (const member of members) {
+    await dialog.getByLabel("Buscar pessoa").fill(member);
     await dialog.getByRole("button", { name: new RegExp(member) }).click();
   }
   await dialog.getByRole("button", { name: "Criar grupo" }).click();

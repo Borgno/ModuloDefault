@@ -34,7 +34,8 @@ test("no celular, a lista vira cards: ordena pela linha de contagem e abre o dra
   page,
 }) => {
   await loginAsAdmin(page);
-  await page.goto("/users");
+  // Só o admin do seed na lista: com dado real, ele não está entre os primeiros cards.
+  await page.goto("/users?search=admin%40borgno.local");
 
   // A tabela fica escondida; o card de usuário tem duas linhas, sem rótulos de coluna nem selo "Ativo".
   await expect(page.getByRole("table")).toBeHidden();

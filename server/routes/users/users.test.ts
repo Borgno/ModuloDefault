@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { store } from "../../lib/memoryStore";
 import { findUserByEmail } from "../../services/users/users.service";
+import { usersStore } from "../../services/users/users.store";
 import {
   ADMIN_EMAIL,
   jsonRequest,
@@ -70,7 +71,7 @@ describe("GET /api/v1/users", () => {
     const byRole = (await (await get("/api/v1/users?role=admin")).json()) as ListBody;
     expect(byRole.data.map((u) => u.email)).toEqual([ADMIN_EMAIL]);
 
-    findUserByEmail(USER_EMAIL)!.active = false;
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { active: false });
     const inactive = (await (await get("/api/v1/users?active=false")).json()) as ListBody;
     expect(inactive.data.map((u) => u.email)).toEqual([USER_EMAIL]);
   });
@@ -89,7 +90,7 @@ describe("GET /api/v1/users", () => {
     expect(await emails("cargo:user email:ana")).toEqual(["ana@borgno.local"]);
     expect(await emails("ate:01/01/2000")).toEqual([]);
 
-    findUserByEmail(USER_EMAIL)!.active = false;
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { active: false });
     expect(await emails("status:inativo")).toEqual([USER_EMAIL]);
     expect(await emails("status:ati")).toEqual([ADMIN_EMAIL, "ana@borgno.local"]);
   });
@@ -189,14 +190,14 @@ describe("PATCH /api/v1/users/{id}", () => {
 
   it("desativar derruba a sessão do usuário na hora", async () => {
     const user = await loginAs(app, USER_EMAIL);
-    const target = findUserByEmail(USER_EMAIL)!;
+    const target = (await findUserByEmail(USER_EMAIL))!;
     await app.request(`/api/v1/users/${target.id}`, jsonRequest("PATCH", { active: false }, admin));
     expect((await get("/api/v1/me", user)).status).toBe(401);
     expect(store.auditEvents.at(-1)).toMatchObject({ action: "user.deactivated" });
   });
 
   it("o admin não desativa nem rebaixa a si mesmo", async () => {
-    const me = findUserByEmail(ADMIN_EMAIL)!;
+    const me = (await findUserByEmail(ADMIN_EMAIL))!;
     for (const patch of [{ active: false }, { role: "user" }]) {
       const res = await app.request(`/api/v1/users/${me.id}`, jsonRequest("PATCH", patch, admin));
       expect(res.status).toBe(409);
@@ -214,7 +215,7 @@ describe("PATCH /api/v1/users/{id}", () => {
 describe("POST /api/v1/users/{id}/passwordResets", () => {
   it("gera senha temporária, derruba a sessão do usuário e obriga a troca", async () => {
     const userSession = await loginAs(app, USER_EMAIL);
-    const target = findUserByEmail(USER_EMAIL)!;
+    const target = (await findUserByEmail(USER_EMAIL))!;
 
     const res = await app.request(
       `/api/v1/users/${target.id}/passwordResets`,

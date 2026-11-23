@@ -43,5 +43,15 @@
     }
   },
   "soNoDefault": ["modulos.json", "server/scripts/modulos.ts", "server/scripts/modulos/"],
-  "doProjeto": ["README.md", "CLAUDE.md", "AGENTS.md", ".env.example", "package.json"]
+  "doProjeto": [
+    "README.md",
+    "CLAUDE.md",
+    "AGENTS.md",
+    ".env.example",
+    "package.json",
+    "server/services/users/users.store.ts",
+    "server/services/audit/audit.store.ts",
+    "server/services/notifications/notifications.store.ts",
+    "server/services/chat/chat.store.ts"
+  ]
 }

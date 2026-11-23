@@ -68,9 +68,11 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 
 ### Dados e sessão
 
-- Sem banco nesta etapa: `server/lib/memoryStore.ts` guarda os dados em memória, e o start recria os
-  usuários do seed fora de produção. Só `server/services/` importa o store. Quando o banco entrar, a
-  troca fica nos services.
+- Sem banco: `server/lib/memoryStore.ts` guarda os dados em memória, e o start recria os usuários do
+  seed fora de produção. Cada domínio de `server/services/` tem `*.model.ts` (registros e interface do
+  store), `*.service.ts` (regra) e `*.store.ts` (acesso a dados, `doProjeto`). Só os `*.store.ts`
+  importam o `memoryStore`; o projeto com banco reescreve só eles (ver
+  `docs/PATTERNS/BACKEND-ARCH.md`).
 - Sessão: cookie `session` HttpOnly com `{ sub, sid, ver, exp }` assinado por HMAC (`SESSION_SECRET`). O
   `requireAuth` (`server/middleware/auth.ts`) relê o usuário a cada request, então role e status valem
   na hora. Rotas de admin usam `requireAuth()` seguido de `requireRole("admin")`.

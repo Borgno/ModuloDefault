@@ -287,9 +287,18 @@ async function cmdUpdate(
   const files = allFiles.filter((file) => !isProjectOwned(file.path, manifest));
   // Módulo novo no projeto também traz os trechos dele que ficam em arquivos de fora do escopo.
   const touchesAdded = (file: SourceFile) => [...fileModules(file)].some((name) => added.has(name));
+  // Arquivo do projeto que faz parte de um módulo novo (o store dele) e ainda não existe: é criado, e
+  // dali em diante é do projeto.
+  const ownedToCreate = allFiles.filter(
+    (file) =>
+      isProjectOwned(file.path, manifest) &&
+      added.has(moduleOf(file.path, manifest)) &&
+      !readLocal(join(root, file.path)),
+  );
   // Arquivos do projeto (.env.example...) com trecho de módulo novo: o script não mexe, só avisa.
   const ownedToReview = allFiles.filter(
-    (file) => isProjectOwned(file.path, manifest) && touchesAdded(file),
+    (file) =>
+      isProjectOwned(file.path, manifest) && touchesAdded(file) && !ownedToCreate.includes(file),
   );
   const target = files.filter((file) => inScope(file.path) || touchesAdded(file));
   const targetPaths = new Set(target.map((file) => file.path));
@@ -324,6 +333,12 @@ async function cmdUpdate(
   report(actions, scope, added, commit, lock);
   if (flags.has("diff")) showDiff(root, actions);
   const apply = flags.has("aplicar");
+  if (ownedToCreate.length) {
+    console.log(
+      "\nArquivos do projeto que os módulos novos trazem (criados, e depois do projeto):",
+    );
+    for (const file of ownedToCreate) console.log(`  ${file.path}`);
+  }
   if (ownedToReview.length) {
     console.log(
       `\nArquivos do projeto com trecho dos módulos novos, para ajustar à mão (a versão do Default vai para ${CONFLICT_DIR}/):`,
@@ -338,6 +353,7 @@ async function cmdUpdate(
   }
 
   const hashes = { ...lock.arquivos };
+  for (const file of ownedToCreate) writeFile(root, file);
   for (const file of ownedToReview) writeFile(join(root, CONFLICT_DIR), file);
   for (const action of actions) {
     switch (action.kind) {

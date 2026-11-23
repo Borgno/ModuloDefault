@@ -1,10 +1,3 @@
-import { randomUUID } from "node:crypto";
-import {
-  store,
-  type ConversationRecord,
-  type MemberStateRecord,
-  type MessageRecord,
-} from "../../lib/memoryStore";
 import { ApiProblem } from "../../lib/problem";
 import { matchesTerm, parseSearch } from "../../lib/search";
 import { isMuted, muteUntil, type MuteOption } from "../notifications/mute";
@@ -15,6 +8,10 @@ import {
 } from "../../../shared/notificationText";
 import { pushToClosedBrowsers, squelched } from "../notifications/push.service";
 import { sendToUser } from "../notifications/stream.service";
+import { userNames } from "../users/users.service";
+import { usersStore } from "../users/users.store";
+import type { ConversationRecord, MemberStateRecord, MessageRecord } from "./chat.model";
+import { chatStore } from "./chat.store";
 import { paginate } from "../pagination";
 
 // Conversas entre os usuários do app: de duas pessoas ou em grupo. Não lidas, marcar como não lida,
@@ -65,30 +62,8 @@ export type ConversationSummary = {
 
 const MAX_MESSAGES_PAGE = 100;
 
-const userName = (id: string) => store.users.get(id)?.fullName ?? "Usuário removido";
-
-const stateKey = (conversationId: string, userId: string) => `${conversationId}:${userId}`;
-
-function memberState(conversationId: string, userId: string): MemberStateRecord {
-  const key = stateKey(conversationId, userId);
-  let state = store.memberStates.get(key);
-  if (!state) {
-    state = {
-      conversationId,
-      userId,
-      lastReadSeq: 0,
-      markedUnread: false,
-      mutedUntil: null,
-      mutedForever: false,
-      archived: false,
-      lastReaction: null,
-    };
-    store.memberStates.set(key, state);
-  }
-  return state;
-}
-
-const messagesOf = (conversationId: string) => store.messages.get(conversationId) ?? [];
+type Names = Map<string, string>;
+const nameIn = (names: Names, id: string) => names.get(id) ?? "Usuário removido";
 
 const muteOf = (state: MemberStateRecord) =>
   state.mutedForever ? { until: null } : state.mutedUntil ? { until: state.mutedUntil } : null;
@@ -98,58 +73,86 @@ function mentionsUser(message: MessageRecord, userId: string) {
   return message.mentionIds.includes(userId) || message.mentionsAll;
 }
 
-function repliesToUser(message: MessageRecord, userId: string) {
+// Autor de cada mensagem citada pelas mensagens dadas.
+async function repliedAuthors(conversationId: string, messages: MessageRecord[]) {
+  const ids = messages.flatMap((m) => (m.replyToId ? [m.replyToId] : []));
+  if (!ids.length) return new Map<string, string>();
+  const replied = await chatStore.getMessages(conversationId, ids);
+  return new Map(replied.map((m) => [m.id, m.authorId]));
+}
+
+async function repliesToUser(message: MessageRecord, userId: string) {
   if (!message.replyToId) return false;
-  return (
-    messagesOf(message.conversationId).find((m) => m.id === message.replyToId)?.authorId === userId
-  );
+  const authors = await repliedAuthors(message.conversationId, [message]);
+  return authors.get(message.replyToId) === userId;
 }
 
-function unreadMessages(conversationId: string, state: MemberStateRecord) {
-  return messagesOf(conversationId).filter(
-    (m) => m.seq > state.lastReadSeq && m.authorId !== state.userId,
-  );
+async function toPublicMessages(
+  conversationId: string,
+  messages: MessageRecord[],
+): Promise<PublicMessage[]> {
+  const replyIds = messages.flatMap((m) => (m.replyToId ? [m.replyToId] : []));
+  const replied = replyIds.length ? await chatStore.getMessages(conversationId, replyIds) : [];
+  const repliedById = new Map(replied.map((m) => [m.id, m]));
+  const names = await userNames([
+    ...messages.flatMap((m) => [m.authorId, ...Object.keys(m.reactions)]),
+    ...replied.map((m) => m.authorId),
+  ]);
+  return messages.map((message) => {
+    const reply = message.replyToId ? repliedById.get(message.replyToId) : undefined;
+    return {
+      id: message.id,
+      conversationId: message.conversationId,
+      seq: message.seq,
+      authorId: message.authorId,
+      authorName: nameIn(names, message.authorId),
+      text: message.text,
+      replyTo: reply
+        ? {
+            id: reply.id,
+            authorId: reply.authorId,
+            authorName: nameIn(names, reply.authorId),
+            text: reply.text,
+          }
+        : null,
+      mentionIds: message.mentionIds,
+      mentionsAll: message.mentionsAll,
+      reactions: Object.entries(message.reactions).map(([userId, emoji]) => ({
+        userId,
+        userName: nameIn(names, userId),
+        emoji,
+      })),
+      createdAt: message.createdAt.toISOString(),
+    };
+  });
 }
 
-export function toPublicMessage(message: MessageRecord): PublicMessage {
-  const replied = message.replyToId
-    ? messagesOf(message.conversationId).find((m) => m.id === message.replyToId)
-    : undefined;
-  return {
-    id: message.id,
-    conversationId: message.conversationId,
-    seq: message.seq,
-    authorId: message.authorId,
-    authorName: userName(message.authorId),
-    text: message.text,
-    replyTo: replied
-      ? {
-          id: replied.id,
-          authorId: replied.authorId,
-          authorName: userName(replied.authorId),
-          text: replied.text,
-        }
-      : null,
-    mentionIds: message.mentionIds,
-    mentionsAll: message.mentionsAll,
-    reactions: Object.entries(message.reactions).map(([userId, emoji]) => ({
-      userId,
-      userName: userName(userId),
-      emoji,
-    })),
-    createdAt: message.createdAt.toISOString(),
-  };
+export async function toPublicMessage(message: MessageRecord): Promise<PublicMessage> {
+  const [published] = await toPublicMessages(message.conversationId, [message]);
+  return published;
 }
 
-export function toSummary(conversation: ConversationRecord, userId: string): ConversationSummary {
-  const state = memberState(conversation.id, userId);
-  const unread = unreadMessages(conversation.id, state);
-  const messages = messagesOf(conversation.id);
-  const last = messages.at(-1);
+export async function toSummary(
+  conversation: ConversationRecord,
+  userId: string,
+): Promise<ConversationSummary> {
+  const state = await chatStore.getMemberState(conversation.id, userId);
+  const [unread, last] = await Promise.all([
+    chatStore.messagesAfter(conversation.id, state.lastReadSeq, userId),
+    chatStore.lastMessage(conversation.id),
+  ]);
+  const reaction = state.lastReaction;
+  const [reactedMessage] = reaction
+    ? await chatStore.getMessages(conversation.id, [reaction.messageId])
+    : [];
+  const replied = await repliedAuthors(conversation.id, unread);
+  const names = await userNames([
+    ...conversation.memberIds,
+    ...(last ? [last.authorId] : []),
+    ...(reaction ? [reaction.authorId] : []),
+  ]);
   const mute = muteOf(state);
   const muted = isMuted(mute);
-  const reaction = state.lastReaction;
-  const reactedMessage = reaction ? messages.find((m) => m.id === reaction.messageId) : undefined;
   const reactionIsLatest =
     reaction && reactedMessage && (!last || reaction.createdAt >= last.createdAt);
   const others = conversation.memberIds.filter((id) => id !== userId);
@@ -159,11 +162,13 @@ export function toSummary(conversation: ConversationRecord, userId: string): Con
     name:
       conversation.kind === "group"
         ? (conversation.name ?? "Grupo")
-        : userName(others[0] ?? userId),
-    members: conversation.memberIds.map((id) => ({ id, fullName: userName(id) })),
+        : nameIn(names, others[0] ?? userId),
+    members: conversation.memberIds.map((id) => ({ id, fullName: nameIn(names, id) })),
     unreadCount: unread.length,
     markedUnread: state.markedUnread,
-    mentioned: unread.some((m) => mentionsUser(m, userId) || repliesToUser(m, userId)),
+    mentioned: unread.some(
+      (m) => mentionsUser(m, userId) || (!!m.replyToId && replied.get(m.replyToId) === userId),
+    ),
     muted,
     mutedUntil: muted ? (mute?.until?.toISOString() ?? null) : null,
     archived: state.archived,
@@ -171,7 +176,7 @@ export function toSummary(conversation: ConversationRecord, userId: string): Con
       ? {
           id: last.id,
           authorId: last.authorId,
-          authorName: userName(last.authorId),
+          authorName: nameIn(names, last.authorId),
           text: last.text,
           createdAt: last.createdAt.toISOString(),
         }
@@ -179,7 +184,7 @@ export function toSummary(conversation: ConversationRecord, userId: string): Con
     lastReaction:
       reactionIsLatest && reaction && reactedMessage
         ? {
-            authorName: userName(reaction.authorId),
+            authorName: nameIn(names, reaction.authorId),
             emoji: reaction.emoji,
             text: reactedMessage.text,
             createdAt: reaction.createdAt.toISOString(),
@@ -192,8 +197,8 @@ export function toSummary(conversation: ConversationRecord, userId: string): Con
   };
 }
 
-function getMemberConversation(userId: string, id: string) {
-  const conversation = store.conversations.get(id);
+async function getMemberConversation(userId: string, id: string) {
+  const conversation = await chatStore.getConversation(id);
   if (!conversation || !conversation.memberIds.includes(userId)) {
     throw new ApiProblem(404, "CONVERSATION_NOT_FOUND", "Conversa não encontrada.");
   }
@@ -201,9 +206,13 @@ function getMemberConversation(userId: string, id: string) {
 }
 
 // Cada pessoa recebe a conversa como ela vê.
-function broadcastConversation(conversation: ConversationRecord, userIds = conversation.memberIds) {
+async function broadcastConversation(
+  conversation: ConversationRecord,
+  userIds = conversation.memberIds,
+) {
   for (const id of userIds) {
-    sendToUser(id, { type: "conversation", data: { conversation: toSummary(conversation, id) } });
+    const summary = await toSummary(conversation, id);
+    sendToUser(id, { type: "conversation", data: { conversation: summary } });
   }
 }
 
@@ -226,11 +235,10 @@ export function isCountedUnread(summary: ConversationSummary) {
   return summary.unreadCount > 0 && !summary.archived && (!summary.muted || summary.mentioned);
 }
 
-export function listConversations(userId: string, query: ListConversationsQuery) {
+export async function listConversations(userId: string, query: ListConversationsQuery) {
   const { text } = parseSearch(query.search, []);
-  const all = [...store.conversations.values()]
-    .filter((c) => c.memberIds.includes(userId))
-    .map((c) => toSummary(c, userId));
+  const conversations = await chatStore.listConversationsOf(userId);
+  const all = await Promise.all(conversations.map((c) => toSummary(c, userId)));
   const filtered = all
     .filter((c) => !text || matchesTerm(`${c.name} ${c.lastMessage?.text ?? ""}`, text))
     .filter((c) => {
@@ -250,79 +258,69 @@ export function listConversations(userId: string, query: ListConversationsQuery)
   };
 }
 
-export function getConversation(userId: string, id: string) {
-  return toSummary(getMemberConversation(userId, id), userId);
+export async function getConversation(userId: string, id: string) {
+  return toSummary(await getMemberConversation(userId, id), userId);
 }
 
-function activeUser(id: string) {
-  const user = store.users.get(id);
+async function assertActiveUser(id: string) {
+  const user = await usersStore.findById(id);
   if (!user || !user.active) {
     throw new ApiProblem(422, "MEMBER_NOT_FOUND", "Pessoa não encontrada ou desativada.", {
       errors: [{ field: "memberIds", message: "Pessoa não encontrada ou desativada." }],
     });
   }
-  return user;
 }
 
 export type CreateConversationInput =
   { kind: "direct"; memberId: string } | { kind: "group"; name: string; memberIds: string[] };
 
 // Conversa de duas pessoas é uma só: pedir de novo devolve a que existe (`created` false).
-export function createConversation(userId: string, input: CreateConversationInput) {
+export async function createConversation(userId: string, input: CreateConversationInput) {
   if (input.kind === "direct") {
     if (input.memberId === userId) {
       throw new ApiProblem(422, "SELF_CONVERSATION", "Escolha outra pessoa.", {
         errors: [{ field: "memberId", message: "Escolha outra pessoa." }],
       });
     }
-    activeUser(input.memberId);
-    const existing = [...store.conversations.values()].find(
-      (c) =>
-        c.kind === "direct" && c.memberIds.includes(userId) && c.memberIds.includes(input.memberId),
-    );
-    if (existing) return { conversation: toSummary(existing, userId), created: false };
+    await assertActiveUser(input.memberId);
+    const existing = await chatStore.findDirect(userId, input.memberId);
+    if (existing) return { conversation: await toSummary(existing, userId), created: false };
   }
 
   const memberIds =
     input.kind === "direct"
       ? [userId, input.memberId]
       : [userId, ...new Set(input.memberIds.filter((id) => id !== userId))];
-  if (input.kind === "group") memberIds.slice(1).forEach(activeUser);
+  if (input.kind === "group") for (const id of memberIds.slice(1)) await assertActiveUser(id);
   if (memberIds.length < 2) {
     throw new ApiProblem(422, "GROUP_WITHOUT_MEMBERS", "Escolha ao menos uma pessoa.", {
       errors: [{ field: "memberIds", message: "Escolha ao menos uma pessoa." }],
     });
   }
 
-  const now = new Date();
-  const conversation: ConversationRecord = {
-    id: randomUUID(),
+  const conversation = await chatStore.insertConversation({
     kind: input.kind,
     name: input.kind === "group" ? input.name.trim() : null,
     memberIds,
     createdById: userId,
-    createdAt: now,
-    lastMessageAt: now,
-  };
-  store.conversations.set(conversation.id, conversation);
-  store.messages.set(conversation.id, []);
-  broadcastConversation(conversation);
-  return { conversation: toSummary(conversation, userId), created: true };
+  });
+  await broadcastConversation(conversation);
+  return { conversation: await toSummary(conversation, userId), created: true };
 }
 
 // Ler, marcar como não lida, silenciar e arquivar: só para quem fez. As outras abas e navegadores
 // dela ficam sabendo (a notificação do sistema da conversa fecha ao ler).
-export function updateConversation(
+export async function updateConversation(
   userId: string,
   id: string,
   patch: { read?: boolean; readUntil?: number; mute?: MuteOption | null; archived?: boolean },
 ) {
-  const conversation = getMemberConversation(userId, id);
-  const state = memberState(id, userId);
+  const conversation = await getMemberConversation(userId, id);
+  const state = await chatStore.getMemberState(id, userId);
   if (patch.read === true) {
     // Lê até a última mensagem que a pessoa viu, não até a que chegou depois. Só avança: uma aba
     // atrasada não devolve mensagens como não lidas.
-    const lastSeq = messagesOf(id).at(-1)?.seq ?? 0;
+    const lastSeq = (await chatStore.lastMessage(id))?.seq ?? 0;
     const until = Math.min(patch.readUntil ?? lastSeq, lastSeq);
     state.lastReadSeq = Math.max(state.lastReadSeq, until);
     state.markedUnread = false;
@@ -335,25 +333,25 @@ export function updateConversation(
     state.mutedUntil = patch.mute && until ? until : null;
   }
   if (patch.archived !== undefined) state.archived = patch.archived;
-  broadcastConversation(conversation, [userId]);
+  await chatStore.saveMemberState(state);
+  await broadcastConversation(conversation, [userId]);
   return toSummary(conversation, userId);
 }
 
 // --- Mensagens --------------------------------------------------------------------------------
 
 // Da mais antiga para a mais nova. `before`: só as anteriores a esta seq (página mais antiga).
-export function listMessages(
+export async function listMessages(
   userId: string,
   conversationId: string,
   query: { before?: number; limit: number },
 ) {
-  getMemberConversation(userId, conversationId);
-  const all = messagesOf(conversationId).filter(
-    (m) => query.before === undefined || m.seq < query.before,
-  );
-  const limit = Math.min(query.limit, MAX_MESSAGES_PAGE);
-  const page = all.slice(-limit);
-  return { data: page.map(toPublicMessage), meta: { hasMore: all.length > page.length } };
+  await getMemberConversation(userId, conversationId);
+  const { data, hasMore } = await chatStore.listMessages(conversationId, {
+    before: query.before,
+    limit: Math.min(query.limit, MAX_MESSAGES_PAGE),
+  });
+  return { data: await toPublicMessages(conversationId, data), meta: { hasMore } };
 }
 
 export type SendMessageInput = {
@@ -363,18 +361,18 @@ export type SendMessageInput = {
   mentionsAll?: boolean;
 };
 
-export function sendMessage(userId: string, conversationId: string, input: SendMessageInput) {
-  const conversation = getMemberConversation(userId, conversationId);
-  const messages = messagesOf(conversationId);
-  if (input.replyToId && !messages.some((m) => m.id === input.replyToId)) {
-    throw new ApiProblem(422, "REPLY_NOT_FOUND", "A mensagem citada não existe nesta conversa.", {
-      errors: [{ field: "replyToId", message: "A mensagem citada não existe nesta conversa." }],
-    });
+export async function sendMessage(userId: string, conversationId: string, input: SendMessageInput) {
+  let conversation = await getMemberConversation(userId, conversationId);
+  if (input.replyToId) {
+    const [replied] = await chatStore.getMessages(conversationId, [input.replyToId]);
+    if (!replied) {
+      throw new ApiProblem(422, "REPLY_NOT_FOUND", "A mensagem citada não existe nesta conversa.", {
+        errors: [{ field: "replyToId", message: "A mensagem citada não existe nesta conversa." }],
+      });
+    }
   }
-  const message: MessageRecord = {
-    id: randomUUID(),
+  const message = await chatStore.insertMessage({
     conversationId,
-    seq: (messages.at(-1)?.seq ?? 0) + 1,
     authorId: userId,
     text: input.text.trim(),
     replyToId: input.replyToId ?? null,
@@ -383,46 +381,50 @@ export function sendMessage(userId: string, conversationId: string, input: SendM
       (id) => id !== userId && conversation.memberIds.includes(id),
     ),
     mentionsAll: conversation.kind === "group" && !!input.mentionsAll,
-    reactions: {},
-    createdAt: new Date(),
-  };
-  messages.push(message);
-  store.messages.set(conversationId, messages);
-  conversation.lastMessageAt = message.createdAt;
+  });
+  conversation = { ...conversation, lastMessageAt: message.createdAt };
 
   // Responder lê a conversa só para quem respondeu.
-  const own = memberState(conversationId, userId);
-  own.lastReadSeq = message.seq;
-  own.markedUnread = false;
-  own.lastReaction = null;
+  const own = await chatStore.getMemberState(conversationId, userId);
+  await chatStore.saveMemberState({
+    ...own,
+    lastReadSeq: message.seq,
+    markedUnread: false,
+    lastReaction: null,
+  });
 
-  const published = toPublicMessage(message);
+  const published = await toPublicMessage(message);
   for (const memberId of conversation.memberIds) {
     sendToUser(memberId, {
       type: "message",
-      data: { message: published, conversation: toSummary(conversation, memberId) },
+      data: { message: published, conversation: await toSummary(conversation, memberId) },
     });
   }
   for (const memberId of conversation.memberIds) {
-    if (memberId !== userId) alertMessage(conversation, message, memberId);
+    if (memberId !== userId) await alertMessage(conversation, message, memberId);
   }
   return published;
 }
 
 // Push da mensagem para os navegadores fechados da pessoa. Silenciada ou arquivada só avisa
 // mensagem dirigida a ela; grupo agitado fica 15 s sem avisar.
-function alertMessage(conversation: ConversationRecord, message: MessageRecord, memberId: string) {
-  const summary = toSummary(conversation, memberId);
+async function alertMessage(
+  conversation: ConversationRecord,
+  message: MessageRecord,
+  memberId: string,
+) {
+  const summary = await toSummary(conversation, memberId);
   const isGroup = conversation.kind === "group";
   const mentionsMe = mentionsUser(message, memberId);
-  const repliesToMe = repliesToUser(message, memberId);
+  const repliesToMe = await repliesToUser(message, memberId);
   if ((summary.muted || summary.archived) && !mentionsMe && !repliesToMe) return;
   if (isGroup && squelched(`${memberId}:${conversation.id}`, SQUELCH_MS)) return;
+  const senderName = summary.members.find((m) => m.id === message.authorId)?.fullName;
   void pushToClosedBrowsers(memberId, isGroup ? "groups" : "messages", (prefs) => ({
     ...messageNotification({
       conversationName: summary.name,
       isGroup,
-      senderName: userName(message.authorId),
+      senderName: senderName ?? "Usuário removido",
       text: message.text,
       previews: prefs.previews,
       unreadCount: summary.unreadCount,
@@ -436,54 +438,60 @@ function alertMessage(conversation: ConversationRecord, message: MessageRecord, 
 }
 
 // Uma reação por pessoa: `emoji` null tira a dela.
-export function setReaction(
+export async function setReaction(
   userId: string,
   conversationId: string,
   messageId: string,
   emoji: string | null,
 ) {
-  const conversation = getMemberConversation(userId, conversationId);
-  const message = messagesOf(conversationId).find((m) => m.id === messageId);
-  if (!message) throw new ApiProblem(404, "MESSAGE_NOT_FOUND", "Mensagem não encontrada.");
-  if (emoji) message.reactions[userId] = emoji;
-  else delete message.reactions[userId];
+  const conversation = await getMemberConversation(userId, conversationId);
+  const [found] = await chatStore.getMessages(conversationId, [messageId]);
+  if (!found) throw new ApiProblem(404, "MESSAGE_NOT_FOUND", "Mensagem não encontrada.");
+  const message = await chatStore.setReaction(messageId, userId, emoji);
 
   // Reação de outra pessoa a uma mensagem do autor: vira a prévia da conversa para ele e o avisa.
   const toAuthor = emoji && message.authorId !== userId;
-  const authorState = memberState(conversationId, message.authorId);
+  const authorState = await chatStore.getMemberState(conversationId, message.authorId);
   if (toAuthor) {
     authorState.lastReaction = { authorId: userId, emoji, messageId, createdAt: new Date() };
+    await chatStore.saveMemberState(authorState);
   } else if (
     authorState.lastReaction?.authorId === userId &&
     authorState.lastReaction.messageId === messageId
   ) {
     authorState.lastReaction = null;
+    await chatStore.saveMemberState(authorState);
   }
 
-  const published = toPublicMessage(message);
+  const published = await toPublicMessage(message);
+  const reactorName = (await userNames([userId])).get(userId) ?? "Usuário removido";
   for (const memberId of conversation.memberIds) {
     const reaction =
       toAuthor && memberId === message.authorId
-        ? { authorName: userName(userId), emoji, text: message.text }
+        ? { authorName: reactorName, emoji, text: message.text }
         : null;
     sendToUser(memberId, {
       type: "reaction",
-      data: { message: published, conversation: toSummary(conversation, memberId), reaction },
+      data: {
+        message: published,
+        conversation: await toSummary(conversation, memberId),
+        reaction,
+      },
     });
   }
-  if (toAuthor) alertReaction(conversation, message, userId, emoji);
+  if (toAuthor) await alertReaction(conversation, message, reactorName, emoji);
   return published;
 }
 
 // Reação avisa como mensagem, mas não fura silêncio nem arquivo.
-function alertReaction(
+async function alertReaction(
   conversation: ConversationRecord,
   message: MessageRecord,
-  reactorId: string,
+  reactorName: string,
   emoji: string,
 ) {
   const authorId = message.authorId;
-  const summary = toSummary(conversation, authorId);
+  const summary = await toSummary(conversation, authorId);
   if (summary.muted || summary.archived) return;
   const isGroup = conversation.kind === "group";
   if (isGroup && squelched(`${authorId}:${conversation.id}`, SQUELCH_MS)) return;
@@ -491,7 +499,7 @@ function alertReaction(
     ...reactionNotification(
       {
         conversationName: summary.name,
-        authorName: userName(reactorId),
+        authorName: reactorName,
         isGroup,
         emoji,
         text: message.text,
@@ -506,15 +514,20 @@ function alertReaction(
 
 // --- Pessoas para conversar -------------------------------------------------------------------
 
-export function listContacts(
+export async function listContacts(
   userId: string,
   query: { search?: string; page: number; pageSize: number },
 ) {
-  const { text } = parseSearch(query.search, []);
-  const people = [...store.users.values()]
-    .filter((u) => u.active && u.id !== userId)
-    .filter((u) => !text || matchesTerm(`${u.fullName} ${u.email}`, text))
-    .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"))
-    .map((u) => ({ id: u.id, fullName: u.fullName, email: u.email }));
-  return paginate(people, query.page, query.pageSize);
+  const { data, total } = await usersStore.list({
+    ...parseSearch(query.search, []),
+    active: true,
+    excludeId: userId,
+    sort: "fullName",
+    page: query.page,
+    pageSize: query.pageSize,
+  });
+  return {
+    data: data.map((u) => ({ id: u.id, fullName: u.fullName, email: u.email })),
+    meta: { page: query.page, pageSize: query.pageSize, total },
+  };
 }

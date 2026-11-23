@@ -38,8 +38,9 @@ Arquivos agrupados por funcionalidade, não por tipo técnico. Tudo de usuários
 
 ## A Regra de Ouro
 
-> **Só `services/` importa o acesso a dados** (`server/lib/memoryStore.ts` hoje, o client do Prisma
-> quando o banco entrar). Rotas, handlers e middleware nunca tocam nos dados diretamente.
+> **Só os `*.store.ts` de `services/` tocam nos dados** (`server/lib/memoryStore.ts` no Default, o
+> client do banco no projeto). Rotas, handlers, middleware e os próprios `*.service.ts` nunca tocam nos
+> dados diretamente: o service chama o store.
 
 Corolários:
 
@@ -48,7 +49,31 @@ Corolários:
 - Service não conhece o `c` (Context do Hono): recebe argumentos puros, retorna dados puros ou lança
   `ApiProblem`. Isso deixa o service testável sem subir servidor HTTP.
 - Middleware que precisa de dado (resolver a sessão) chama um service.
-- Trocar o acesso a dados mexe só em `services/` e `lib/`. Rotas e telas não mudam.
+- Trocar o acesso a dados mexe só nos `*.store.ts`. Services, rotas e telas não mudam.
+
+## Service, model e store
+
+Cada domínio de `services/` tem três arquivos:
+
+| Arquivo                | O que tem                                                        | De quem               |
+| :--------------------- | :--------------------------------------------------------------- | :-------------------- |
+| `<domínio>.model.ts`   | Tipos dos registros e a interface do store (o contrato)          | Default, atualiza     |
+| `<domínio>.service.ts` | Regra de negócio. Fala com o store só pela interface             | Default, atualiza     |
+| `<domínio>.store.ts`   | Acesso a dados. No Default, em memória; no projeto, o banco dele | projeto (`doProjeto`) |
+
+O Default não tem banco: o store dele guarda em memória para o template rodar sem nada instalado. O
+projeto com banco reescreve só os `*.store.ts`, mantendo a interface do model, e apaga o
+`memoryStore.ts`. Como os stores são `doProjeto` no `modulos.json`, a atualização do Default não mexe
+neles e a regra dos services continua chegando sem conflito.
+
+- Todo método do store é `async`, mesmo em memória: o banco é, e o service já nasce com `await`.
+- O store devolve cópia do registro. O service nunca altera um registro para gravar: ele chama
+  `update` com o que mudou.
+- Busca, filtro, ordenação e paginação ficam no store (no banco viram SQL). O service interpreta a
+  busca (`parseSearch`) e passa o resultado pronto.
+- A senha não sai do store: `verifyPassword` e `setPassword`. Cada projeto guarda do jeito dele (hash
+  próprio, Supabase Auth).
+- Mudou a interface de um model: os stores dos projetos precisam acompanhar. Anote no commit.
 
 ## Estrutura
 
@@ -59,7 +84,7 @@ server/
 ├── env.ts             # lê e valida as variáveis; derruba o processo se faltar segredo
 ├── types.ts           # HonoEnv (variáveis de request, como o usuário da sessão)
 ├── lib/
-│   ├── memoryStore.ts # dados em memória (lugar do client do banco)
+│   ├── memoryStore.ts # dados em memória do Default, só os *.store.ts importam
 │   ├── problem.ts     # ApiProblem, ProblemSchema, problemResponses
 │   ├── router.ts      # createRouter: todo módulo nasce daqui
 │   ├── allowedMethods.ts  # 405 com Allow, a partir do contrato
@@ -76,7 +101,9 @@ server/
 │       └── index.ts           # liga rota ao handler
 └── services/
     └── users/
-        └── users.service.ts
+        ├── users.model.ts     # registros e interface do store
+        ├── users.service.ts   # regra de negócio
+        └── users.store.ts     # acesso a dados (do projeto)
 ```
 
 **Onde ficam os schemas.** O schema de um domínio mora na pasta do módulo, porque o contrato muda junto
@@ -106,10 +133,10 @@ Convenções:
 ```typescript
 // server/services/clients/clients.service.ts
 import { ApiProblem } from "../../lib/problem";
-import { store } from "../../lib/memoryStore";
+import { clientsStore } from "./clients.store";
 
-export function getClient(id: string) {
-  const client = store.clients.get(id);
+export async function getClient(id: string) {
+  const client = await clientsStore.findById(id);
   if (!client) throw new ApiProblem(404, "CLIENT_NOT_FOUND", "Cliente não encontrado.");
   return client;
 }

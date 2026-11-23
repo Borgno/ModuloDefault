@@ -20,49 +20,56 @@ import type {
   updateConversationRoute,
 } from "./conversations.routes";
 
-export const listConversationsHandler: RouteHandler<typeof listConversationsRoute, HonoEnv> = (
-  c,
-) => {
-  return c.json(listConversations(c.get("user").id, c.req.valid("query")), 200);
+export const listConversationsHandler: RouteHandler<
+  typeof listConversationsRoute,
+  HonoEnv
+> = async (c) => {
+  return c.json(await listConversations(c.get("user").id, c.req.valid("query")), 200);
 };
 
-export const createConversationHandler: RouteHandler<typeof createConversationRoute, HonoEnv> = (
-  c,
-) => {
-  const { conversation, created } = createConversation(c.get("user").id, c.req.valid("json"));
+export const createConversationHandler: RouteHandler<
+  typeof createConversationRoute,
+  HonoEnv
+> = async (c) => {
+  const { conversation, created } = await createConversation(c.get("user").id, c.req.valid("json"));
   if (!created) return c.json(conversation, 200);
   c.header("Location", `/api/v1/conversations/${conversation.id}`);
   return c.json(conversation, 201);
 };
 
-export const getConversationHandler: RouteHandler<typeof getConversationRoute, HonoEnv> = (c) => {
-  return c.json(getConversation(c.get("user").id, c.req.valid("param").id), 200);
-};
-
-export const updateConversationHandler: RouteHandler<typeof updateConversationRoute, HonoEnv> = (
+export const getConversationHandler: RouteHandler<typeof getConversationRoute, HonoEnv> = async (
   c,
 ) => {
-  const { id } = c.req.valid("param");
-  return c.json(updateConversation(c.get("user").id, id, c.req.valid("json")), 200);
+  return c.json(await getConversation(c.get("user").id, c.req.valid("param").id), 200);
 };
 
-export const listMessagesHandler: RouteHandler<typeof listMessagesRoute, HonoEnv> = (c) => {
+export const updateConversationHandler: RouteHandler<
+  typeof updateConversationRoute,
+  HonoEnv
+> = async (c) => {
   const { id } = c.req.valid("param");
-  return c.json(listMessages(c.get("user").id, id, c.req.valid("query")), 200);
+  return c.json(await updateConversation(c.get("user").id, id, c.req.valid("json")), 200);
 };
 
-export const createMessageHandler: RouteHandler<typeof createMessageRoute, HonoEnv> = (c) => {
+export const listMessagesHandler: RouteHandler<typeof listMessagesRoute, HonoEnv> = async (c) => {
   const { id } = c.req.valid("param");
-  return c.json(sendMessage(c.get("user").id, id, c.req.valid("json")), 201);
+  return c.json(await listMessages(c.get("user").id, id, c.req.valid("query")), 200);
 };
 
-export const putReactionHandler: RouteHandler<typeof putReactionRoute, HonoEnv> = (c) => {
+export const createMessageHandler: RouteHandler<typeof createMessageRoute, HonoEnv> = async (c) => {
+  const { id } = c.req.valid("param");
+  return c.json(await sendMessage(c.get("user").id, id, c.req.valid("json")), 201);
+};
+
+export const putReactionHandler: RouteHandler<typeof putReactionRoute, HonoEnv> = async (c) => {
   const { id, messageId } = c.req.valid("param");
-  return c.json(setReaction(c.get("user").id, id, messageId, c.req.valid("json").emoji), 200);
+  return c.json(await setReaction(c.get("user").id, id, messageId, c.req.valid("json").emoji), 200);
 };
 
-export const deleteReactionHandler: RouteHandler<typeof deleteReactionRoute, HonoEnv> = (c) => {
+export const deleteReactionHandler: RouteHandler<typeof deleteReactionRoute, HonoEnv> = async (
+  c,
+) => {
   const { id, messageId } = c.req.valid("param");
-  setReaction(c.get("user").id, id, messageId, null);
+  await setReaction(c.get("user").id, id, messageId, null);
   return c.body(null, 204);
 };

@@ -31,5 +31,5 @@ export const updateNotificationHandler: RouteHandler<
   HonoEnv
 > = async (c) => {
   const { id } = c.req.valid("param");
-  return c.json(updateNotification(c.get("user").id, id, c.req.valid("json")), 200);
+  return c.json(await updateNotification(c.get("user").id, id, c.req.valid("json")), 200);
 };

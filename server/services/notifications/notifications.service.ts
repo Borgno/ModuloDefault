@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { store, type NotificationRecord } from "../../lib/memoryStore";
 import { ApiProblem } from "../../lib/problem";
-import { inPeriod, matchesTerm, parseSearch, type SearchFilter } from "../../lib/search";
-import { paginate } from "../pagination";
+import { parseSearch } from "../../lib/search";
+import type { NotificationRecord } from "./notifications.model";
+import { notificationsStore } from "./notifications.store";
 import { isMuted, muteUntil, type MuteOption } from "./mute";
 import { noticeNotification, SQUELCH_MS } from "../../../shared/notificationText";
 import { pushToClosedBrowsers, squelched } from "./push.service";
@@ -39,25 +38,22 @@ function toPublicNotification(notification: NotificationRecord): PublicNotificat
 
 // Não lidas fora das arquivadas: o número da sidebar e do "(N)" da aba.
 export function countUnread(userId: string) {
-  return store.notifications.filter(
-    (n) => n.userId === userId && n.readAt === null && n.archivedAt === null,
-  ).length;
+  return notificationsStore.countUnread(userId);
 }
 
 // Avisos silenciados: `muted` agora, e até quando (null com `muted`: para sempre).
 export type NoticeMute = { muted: boolean; mutedUntil: string | null };
 
-export function getNoticeMute(userId: string): NoticeMute {
-  const mute = store.noticeMutes.get(userId);
+export async function getNoticeMute(userId: string): Promise<NoticeMute> {
+  const mute = await notificationsStore.getMute(userId);
   if (!isMuted(mute)) return { muted: false, mutedUntil: null };
   return { muted: true, mutedUntil: mute?.until?.toISOString() ?? null };
 }
 
 // Silencia os avisos do sistema (null: volta a avisar). As outras abas e navegadores ficam sabendo.
-export function setNoticeMute(userId: string, option: MuteOption | null) {
-  if (option) store.noticeMutes.set(userId, muteUntil(option));
-  else store.noticeMutes.delete(userId);
-  const mute = getNoticeMute(userId);
+export async function setNoticeMute(userId: string, option: MuteOption | null) {
+  await notificationsStore.setMute(userId, option ? muteUntil(option) : null);
+  const mute = await getNoticeMute(userId);
   sendToUser(userId, { type: "noticeMute", data: mute });
   return mute;
 }
@@ -75,26 +71,21 @@ export type NotifyInput = {
 
 // Grava a notificação e avisa: as abas abertas pelo stream (a página decide se mostra), os outros
 // navegadores pelo Web Push. Falha no push não desfaz a notificação: ela continua na lista.
-export function notifyUser(userId: string, input: NotifyInput) {
-  const notification: NotificationRecord = {
-    id: randomUUID(),
+export async function notifyUser(userId: string, input: NotifyInput) {
+  const notification = await notificationsStore.insert({
     userId,
     title: input.title,
     body: input.body,
     url: input.url ?? null,
     senderName: input.senderName ?? null,
     important: input.important ?? false,
-    readAt: null,
-    archivedAt: null,
-    createdAt: new Date(),
-  };
-  store.notifications.push(notification);
-  const unread = countUnread(userId);
+  });
+  const unread = await countUnread(userId);
   const published = toPublicNotification(notification);
   sendToUser(userId, { type: "notification", data: { notification: published, unread } });
   // Silenciados não avisam, a não ser o importante. Vários seguidos: um aviso a cada 15 s.
   const alert =
-    (notification.important || !isMuted(store.noticeMutes.get(userId))) &&
+    (notification.important || !isMuted(await notificationsStore.getMute(userId))) &&
     !squelched(`${userId}:notices`, SQUELCH_MS);
   if (alert) {
     void pushToClosedBrowsers(userId, "notices", (prefs) => ({
@@ -121,47 +112,42 @@ export type ListNotificationsQuery = {
 // Chaves de `campo:valor` da busca de notificações.
 export const NOTIFICATION_SEARCH_KEYS = ["titulo", "texto"] as const;
 
-function matchesFilter(notification: NotificationRecord, { key, value }: SearchFilter) {
-  return matchesTerm(key === "titulo" ? notification.title : notification.body, value);
-}
-
 // Mais recentes primeiro. `meta.unread` acompanha a lista para o contador não precisar de outra ida.
-export function listNotifications(userId: string, query: ListNotificationsQuery) {
-  const { text, filters, period } = parseSearch(query.search, NOTIFICATION_SEARCH_KEYS);
-  const filtered = store.notifications
-    .filter((n) => n.userId === userId)
-    .filter((n) => !text || matchesTerm(`${n.title} ${n.body}`, text))
-    .filter((n) => filters.every((filter) => matchesFilter(n, filter)))
-    .filter((n) => inPeriod(n.createdAt, period))
-    .filter((n) => query.read === undefined || (n.readAt !== null) === query.read)
-    .filter((n) => (n.archivedAt !== null) === (query.archived ?? false))
-    .reverse();
-  const page = paginate(filtered, query.page, query.pageSize);
+export async function listNotifications(userId: string, query: ListNotificationsQuery) {
+  const { data, total } = await notificationsStore.list(userId, {
+    ...parseSearch(query.search, NOTIFICATION_SEARCH_KEYS),
+    read: query.read,
+    archived: query.archived ?? false,
+    page: query.page,
+    pageSize: query.pageSize,
+  });
   return {
-    data: page.data.map(toPublicNotification),
-    meta: { ...page.meta, unread: countUnread(userId) },
+    data: data.map(toPublicNotification),
+    meta: { page: query.page, pageSize: query.pageSize, total, unread: await countUnread(userId) },
   };
 }
 
 // Marca uma como lida ou não lida, ou arquiva e desarquiva. As outras abas e navegadores do usuário
 // ficam sabendo (a notificação do sistema dela fecha ao ser lida ou arquivada).
-export function updateNotification(
+export async function updateNotification(
   userId: string,
   id: string,
   patch: { read?: boolean; archived?: boolean },
 ) {
-  const notification = store.notifications.find((n) => n.id === id && n.userId === userId);
-  if (!notification) {
+  const current = await notificationsStore.findForUser(userId, id);
+  if (!current) {
     throw new ApiProblem(404, "NOTIFICATION_NOT_FOUND", "Notificação não encontrada.");
   }
   const now = new Date();
-  if (patch.read !== undefined && patch.read !== (notification.readAt !== null)) {
-    notification.readAt = patch.read ? now : null;
+  const changes: Partial<Pick<NotificationRecord, "readAt" | "archivedAt">> = {};
+  if (patch.read !== undefined && patch.read !== (current.readAt !== null)) {
+    changes.readAt = patch.read ? now : null;
   }
-  if (patch.archived !== undefined && patch.archived !== (notification.archivedAt !== null)) {
-    notification.archivedAt = patch.archived ? now : null;
+  if (patch.archived !== undefined && patch.archived !== (current.archivedAt !== null)) {
+    changes.archivedAt = patch.archived ? now : null;
   }
-  const unread = countUnread(userId);
+  const notification = await notificationsStore.update(id, changes);
+  const unread = await countUnread(userId);
   const gone = notification.readAt !== null || notification.archivedAt !== null;
   if (gone) sendToUser(userId, { type: "read", data: { ids: [id], unread } });
   else sendToUser(userId, { type: "unread", data: { unread } });
@@ -169,8 +155,7 @@ export function updateNotification(
 }
 
 // Todas lidas de uma vez.
-export function markAllNotificationsRead(userId: string) {
-  const now = new Date();
-  for (const n of store.notifications) if (n.userId === userId && n.readAt === null) n.readAt = now;
+export async function markAllNotificationsRead(userId: string) {
+  await notificationsStore.markAllRead(userId, new Date());
   sendToUser(userId, { type: "read", data: { ids: null, unread: 0 } });
 }

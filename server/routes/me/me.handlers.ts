@@ -13,7 +13,7 @@ export const getMeHandler: RouteHandler<typeof getMeRoute, HonoEnv> = (c) => {
 };
 
 export const updateMeHandler: RouteHandler<typeof updateMeRoute, HonoEnv> = async (c) => {
-  const user = updateOwnProfile(c.get("user").id, c.req.valid("json"));
+  const user = await updateOwnProfile(c.get("user").id, c.req.valid("json"));
   return c.json(user, 200);
 };
 
@@ -25,9 +25,9 @@ export const changePasswordHandler: RouteHandler<typeof changePasswordRoute, Hon
   await changeOwnPassword(userId, c.req.valid("json"));
   // A troca derrubou todas as sessões do usuário, inclusive esta: reemite o cookie para quem trocou,
   // na mesma sessão, e o Web Push deste navegador continua valendo.
-  setSessionCookie(c, issueSessionToken(userId, session.id));
+  setSessionCookie(c, await issueSessionToken(userId, session.id));
   // @modulo:notificacoes
-  renewSessionSubscriptions(session.id, userId);
+  await renewSessionSubscriptions(session.id, userId);
   // @modulo:fim
   return c.body(null, 204);
 };

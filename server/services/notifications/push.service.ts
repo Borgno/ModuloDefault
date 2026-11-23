@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
 import webpush from "web-push";
 import { env } from "../../env";
-import { store, type PushSubscriptionRecord } from "../../lib/memoryStore";
 import { ApiProblem } from "../../lib/problem";
+import { usersStore } from "../users/users.store";
 import type { Session } from "../auth/session.service";
 import {
   normalizeNotificationPreferences,
@@ -10,6 +9,8 @@ import {
   type NotificationKind,
   type NotificationPreferences,
 } from "../../../shared/notificationPreferences";
+import type { PushSubscriptionRecord } from "./notifications.model";
+import { pushStore } from "./notifications.store";
 import { openPushEndpoints } from "./stream.service";
 
 // Web Push: avisa os navegadores do usuário que estão sem o app aberto. O service worker
@@ -36,12 +37,15 @@ const SEND_TIMEOUT_MS = 10_000;
 const TTL_SECONDS = 60 * 60;
 
 // Par VAPID do .env. Sem ele (dev e teste), um par gerado na primeira leitura, que some no restart.
-export function getVapidKeys() {
+export async function getVapidKeys() {
   if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
     return { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY };
   }
-  store.vapidKeys ??= webpush.generateVAPIDKeys();
-  return store.vapidKeys;
+  const generated = await pushStore.getGeneratedVapidKeys();
+  if (generated) return generated;
+  const keys = webpush.generateVAPIDKeys();
+  await pushStore.setGeneratedVapidKeys(keys);
+  return keys;
 }
 
 export type PushSubscriptionInput = {
@@ -52,10 +56,12 @@ export type PushSubscriptionInput = {
 
 // O mesmo navegador inscrevendo de novo (outro usuário entrou nele) passa a ser do usuário atual,
 // preso à sessão de login dele.
-export function saveSubscription(userId: string, session: Session, input: PushSubscriptionInput) {
-  const previous = store.pushSubscriptions.get(input.endpoint);
-  const subscription: PushSubscriptionRecord = {
-    id: previous?.id ?? randomUUID(),
+export async function saveSubscription(
+  userId: string,
+  session: Session,
+  input: PushSubscriptionInput,
+) {
+  const subscription = await pushStore.save({
     userId,
     sessionId: session.id,
     sessionVersion: session.version,
@@ -64,40 +70,26 @@ export function saveSubscription(userId: string, session: Session, input: PushSu
     p256dh: input.keys.p256dh,
     auth: input.keys.auth,
     preferences: normalizeNotificationPreferences(input.preferences),
-    createdAt: previous?.createdAt ?? new Date(),
-  };
-  store.pushSubscriptions.set(input.endpoint, subscription);
+  });
   return { id: subscription.id };
 }
 
-function deleteSubscriptions(match: (subscription: PushSubscriptionRecord) => boolean) {
-  let count = 0;
-  for (const [endpoint, subscription] of store.pushSubscriptions) {
-    if (!match(subscription)) continue;
-    store.pushSubscriptions.delete(endpoint);
-    count += 1;
-  }
-  return count;
-}
-
-export function removeSubscription(userId: string, id: string) {
-  if (deleteSubscriptions((s) => s.id === id && s.userId === userId) === 0) {
+export async function removeSubscription(userId: string, id: string) {
+  if ((await pushStore.deleteById(userId, id)) === 0) {
     throw new ApiProblem(404, "PUSH_SUBSCRIPTION_NOT_FOUND", "Inscrição não encontrada.");
   }
 }
 
 // Logout: o navegador desta sessão para de receber.
 export function dropSessionSubscriptions(sessionId: string) {
-  deleteSubscriptions((s) => s.sessionId === sessionId);
+  return pushStore.deleteBySession(sessionId);
 }
 
 // Troca da própria senha: a sessão continua (cookie reemitido), com o sessionVersion novo.
-export function renewSessionSubscriptions(sessionId: string, userId: string) {
-  const sessionVersion = store.users.get(userId)?.sessionVersion;
-  if (sessionVersion === undefined) return;
-  for (const subscription of store.pushSubscriptions.values()) {
-    if (subscription.sessionId === sessionId) subscription.sessionVersion = sessionVersion;
-  }
+export async function renewSessionSubscriptions(sessionId: string, userId: string) {
+  const user = await usersStore.findById(userId);
+  if (!user) return;
+  await pushStore.setSessionVersion(sessionId, user.sessionVersion);
 }
 
 function statusCodeOf(error: unknown) {
@@ -110,7 +102,7 @@ async function send(
   subscription: Pick<PushSubscriptionRecord, "endpoint" | "p256dh" | "auth">,
   payload: PushPayload,
 ) {
-  const { publicKey, privateKey } = getVapidKeys();
+  const { publicKey, privateKey } = await getVapidKeys();
   const body =
     payload.body.length > MAX_BODY_LENGTH
       ? `${payload.body.slice(0, MAX_BODY_LENGTH - 1)}…`
@@ -136,7 +128,7 @@ async function send(
     // (403): não volta a valer.
     const status = statusCodeOf(error);
     if (status === 403 || status === 404 || status === 410) {
-      store.pushSubscriptions.delete(subscription.endpoint);
+      await pushStore.deleteByEndpoint(subscription.endpoint);
       return;
     }
     console.warn(
@@ -147,13 +139,16 @@ async function send(
 
 // Inscrições do usuário que ainda valem: conta ativa, mesma versão de sessão e sessão não vencida. As
 // que não valem mais são apagadas aqui.
-function liveSubscriptions(userId: string) {
-  const user = store.users.get(userId);
+async function liveSubscriptions(userId: string) {
+  const user = await usersStore.findById(userId);
   const now = new Date();
   const alive = (s: PushSubscriptionRecord) =>
     !!user?.active && s.sessionVersion === user.sessionVersion && s.sessionExpiresAt > now;
-  deleteSubscriptions((s) => s.userId === userId && !alive(s));
-  return [...store.pushSubscriptions.values()].filter((s) => s.userId === userId);
+  const all = await pushStore.listByUser(userId);
+  await Promise.all(
+    all.filter((s) => !alive(s)).map((s) => pushStore.deleteByEndpoint(s.endpoint)),
+  );
+  return all.filter(alive);
 }
 
 // Pausa de um aviso (grupo agitado, avisos em sequência) por usuário: true = ainda dentro dela.
@@ -176,7 +171,7 @@ export async function pushToClosedBrowsers(
   build: (prefs: NotificationPreferences) => Omit<PushPayload, "silent"> | null,
 ) {
   const open = openPushEndpoints(userId);
-  const subscriptions = liveSubscriptions(userId).filter((s) => !open.has(s.endpoint));
+  const subscriptions = (await liveSubscriptions(userId)).filter((s) => !open.has(s.endpoint));
 
   await Promise.all(
     subscriptions.map((subscription) => {

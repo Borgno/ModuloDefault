@@ -82,9 +82,9 @@ app/                  # frontend
 server/               # backend
 ├── app.ts            # monta o app: /api/health, /api/v1, erros, SPA em produção
 ├── routes/           # um módulo por recurso (routes, handlers, schemas, index, teste)
-├── services/         # regra de negócio e todo acesso a dados
+├── services/         # regra de negócio (*.service.ts) e acesso a dados (*.store.ts)
 ├── middleware/       # sessão e role
-└── lib/              # store em memória, Problem Details, router
+└── lib/              # dados em memória, Problem Details, router
 shared/               # usado pelos dois lados: texto e preferências das notificações
 e2e/                  # testes do caminho do usuário
 docs/                 # patterns e design system

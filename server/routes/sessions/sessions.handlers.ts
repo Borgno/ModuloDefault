@@ -31,7 +31,7 @@ export const deleteCurrentSessionHandler: RouteHandler<
   typeof deleteCurrentSessionRoute,
   HonoEnv
 > = async (c) => {
-  endSession(getCookie(c, SESSION_COOKIE));
+  await endSession(getCookie(c, SESSION_COOKIE));
   clearSessionCookie(c);
   return c.body(null, 204);
 };

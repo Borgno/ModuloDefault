@@ -23,7 +23,7 @@ let userId: string;
 beforeEach(async () => {
   app = await setupApp();
   user = await loginAs(app, USER_EMAIL);
-  userId = findUserByEmail(USER_EMAIL)!.id;
+  userId = (await findUserByEmail(USER_EMAIL))!.id;
 });
 
 const list = async (query = "", cookie = user) =>
@@ -39,7 +39,7 @@ describe("GET /api/v1/notifications", () => {
   it("lista só as do usuário, mais recentes primeiro, com o total de não lidas", async () => {
     await notifyUser(userId, { title: "Primeira", body: "a" });
     await notifyUser(userId, { title: "Segunda", body: "b", url: "/profile" });
-    await notifyUser(findUserByEmail(ADMIN_EMAIL)!.id, { title: "Do admin", body: "c" });
+    await notifyUser((await findUserByEmail(ADMIN_EMAIL))!.id, { title: "Do admin", body: "c" });
 
     const body = await list();
     expect(body.data.map((n) => n.title)).toEqual(["Segunda", "Primeira"]);
@@ -77,7 +77,10 @@ describe("PATCH /api/v1/notifications/{id}", () => {
   });
 
   it("notificação de outro usuário responde 404", async () => {
-    const n = await notifyUser(findUserByEmail(ADMIN_EMAIL)!.id, { title: "Do admin", body: "x" });
+    const n = await notifyUser((await findUserByEmail(ADMIN_EMAIL))!.id, {
+      title: "Do admin",
+      body: "x",
+    });
     const res = await app.request(
       `/api/v1/notifications/${n.id}`,
       jsonRequest("PATCH", { read: true }, user),
@@ -89,8 +92,8 @@ describe("PATCH /api/v1/notifications/{id}", () => {
 
 describe("arquivar e silenciar", () => {
   it("arquivada sai da lista e do contador, e volta ao desarquivar", async () => {
-    const n = notifyUser(userId, { title: "Antiga", body: "x" });
-    notifyUser(userId, { title: "Nova", body: "y" });
+    const n = await notifyUser(userId, { title: "Antiga", body: "x" });
+    await notifyUser(userId, { title: "Nova", body: "y" });
     const patch = (body: object) =>
       app.request(`/api/v1/notifications/${n.id}`, jsonRequest("PATCH", body, user));
     expect(await (await patch({ archived: true })).json()).toMatchObject({ archived: true });
@@ -104,7 +107,7 @@ describe("arquivar e silenciar", () => {
   });
 
   it("PATCH sem campo responde 422", async () => {
-    const n = notifyUser(userId, { title: "A", body: "x" });
+    const n = await notifyUser(userId, { title: "A", body: "x" });
     const res = await app.request(`/api/v1/notifications/${n.id}`, jsonRequest("PATCH", {}, user));
     expect(res.status).toBe(422);
   });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { store } from "../../lib/memoryStore";
 import { findUserByEmail } from "../../services/users/users.service";
+import { usersStore } from "../../services/users/users.store";
 import { jsonRequest, loginAs, SEED_PASSWORD, setupApp, USER_EMAIL } from "../../test/helpers";
 
 let app: Awaited<ReturnType<typeof setupApp>>;
@@ -30,7 +31,7 @@ describe("/api/v1/me", () => {
   });
 
   it("derruba a sessão na hora quando o usuário é desativado", async () => {
-    findUserByEmail(USER_EMAIL)!.active = false;
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { active: false });
     const res = await app.request("/api/v1/me", { headers: { Cookie: cookie } });
     expect(res.status).toBe(401);
   });
@@ -91,7 +92,7 @@ describe("troca de senha", () => {
   });
 
   it("com troca pendente, só libera ver a si mesmo e trocar a senha", async () => {
-    findUserByEmail(USER_EMAIL)!.mustChangePassword = true;
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { mustChangePassword: true });
 
     const me = await app.request("/api/v1/me", { headers: { Cookie: cookie } });
     expect(me.status).toBe(200);
@@ -108,7 +109,7 @@ describe("troca de senha", () => {
       jsonRequest("PUT", { currentPassword: SEED_PASSWORD, newPassword: "nova-senha-123" }, cookie),
     );
     expect(change.status).toBe(204);
-    expect(findUserByEmail(USER_EMAIL)!.mustChangePassword).toBe(false);
+    expect((await findUserByEmail(USER_EMAIL))!.mustChangePassword).toBe(false);
 
     // A troca reemite o cookie de quem trocou; é com ele que a sessão segue.
     const renewed = (change.headers.get("Set-Cookie") ?? "").split(";")[0];

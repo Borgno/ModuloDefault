@@ -1,4 +1,5 @@
 import { findUserByEmail } from "../../services/users/users.service";
+import { usersStore } from "../../services/users/users.store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "../../env";
 import { store } from "../../lib/memoryStore";
@@ -41,7 +42,7 @@ beforeEach(async () => {
   sent.calls = [];
   failWith.status = 0;
   user = await loginAs(app, USER_EMAIL);
-  userId = findUserByEmail(USER_EMAIL)!.id;
+  userId = (await findUserByEmail(USER_EMAIL))!.id;
 });
 
 const ENDPOINT = "https://push.example.test/abc";
@@ -63,7 +64,7 @@ const notifyAndSettle = async (
   extra: { senderName?: string; important?: boolean } = {},
 ) => {
   forgetSquelches();
-  notifyUser(userId, { title, body, url: "/profile", ...extra });
+  await notifyUser(userId, { title, body, url: "/profile", ...extra });
   await settle();
 };
 
@@ -132,7 +133,7 @@ describe("POST e DELETE /api/v1/pushSubscriptions", () => {
     await subscribe(await loginAs(app, ADMIN_EMAIL));
     const all = [...store.pushSubscriptions.values()];
     expect(all).toHaveLength(1);
-    expect(all[0].userId).toBe(findUserByEmail(ADMIN_EMAIL)!.id);
+    expect(all[0].userId).toBe((await findUserByEmail(ADMIN_EMAIL))!.id);
   });
 
   it("não cancela a inscrição de outro usuário", async () => {
@@ -223,8 +224,8 @@ describe("envio por Web Push", () => {
 
   it("vários avisos seguidos: um push a cada intervalo", async () => {
     await subscribe();
-    notifyUser(userId, { title: "Um", body: "a" });
-    notifyUser(userId, { title: "Dois", body: "b" });
+    await notifyUser(userId, { title: "Um", body: "a" });
+    await notifyUser(userId, { title: "Dois", body: "b" });
     await settle();
     expect(sent.calls.map((call) => (call.payload as { title: string }).title)).toEqual(["Um"]);
   });
@@ -243,14 +244,15 @@ describe("envio por Web Push", () => {
 
   it("reset de senha e conta desativada apagam a inscrição no próximo envio", async () => {
     await subscribe();
-    findUserByEmail(USER_EMAIL)!.sessionVersion += 1;
+    const before = (await findUserByEmail(USER_EMAIL))!;
+    await usersStore.update(before.id, { sessionVersion: before.sessionVersion + 1 });
     await notifyAndSettle();
     expect(sent.calls).toEqual([]);
     expect(store.pushSubscriptions.size).toBe(0);
 
     const fresh = await loginAs(app, USER_EMAIL);
     await subscribe(fresh);
-    findUserByEmail(USER_EMAIL)!.active = false;
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { active: false });
     await notifyAndSettle();
     expect(store.pushSubscriptions.size).toBe(0);
   });
