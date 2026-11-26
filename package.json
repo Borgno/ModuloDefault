@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "bun@1.4.2",
   "scripts": {
-    "dev": "concurrently -k -n BACK,FRONT -c magenta,cyan \"bun run dev:api\" \"sleep 1 &&bun run dev:ui\"",
+    "dev": "concurrently -k -n BACK,FRONT -c magenta,cyan \"bun run dev:api\" \"tsx server/scripts/waitApi.ts && bun run dev:ui\"",
     "dev:ui": "react-router dev",
     "dev:api": "tsx watch server/index.ts",
     "build": "react-router build && bun run build:api",

@@ -100,6 +100,8 @@ test("silêncio temporário, som e volume ficam no navegador; silenciado, a noti
   await openSettings();
   await dialog.getByRole("combobox", { name: "Silêncio temporário" }).click();
   await page.getByRole("option", { name: "1 hora" }).click();
+  // Som e volume ficam no accordion, fechado ao abrir o modal.
+  await dialog.getByRole("button", { name: /^Som/ }).click();
   await dialog.getByRole("combobox", { name: "Som" }).click();
   await page.getByRole("option", { name: "Sino" }).click();
   await dialog.getByRole("slider", { name: "Volume" }).focus();
@@ -111,8 +113,9 @@ test("silêncio temporário, som e volume ficam no navegador; silenciado, a noti
   await page.reload();
   await openSettings();
   await expect(dialog.getByRole("switch", { name: "Silenciar notificações" })).toBeChecked();
+  await dialog.getByRole("button", { name: /^Som/ }).click();
   await expect(dialog.getByRole("combobox", { name: "Som" })).toHaveText("Sino");
-  await expect(dialog.getByText("60%")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Som/ })).toContainText("volume 60%");
   await page.keyboard.press("Escape");
 
   await changeRole(admin, "Gilda Silencio", "Administrador");

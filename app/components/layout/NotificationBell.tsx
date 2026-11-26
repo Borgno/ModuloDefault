@@ -19,7 +19,7 @@ import { cn } from "~/lib/utils";
 import type { AppNotification } from "~/types/notification";
 import { loadMoreOnScroll, NotificationItem, notificationPagesQuery } from "./NotificationItem";
 import { NotificationSearchDialog } from "./NotificationSearchDialog";
-import { NotificationSettingsDialog } from "./NotificationSettingsDialog";
+import { openNotificationSettings } from "./NotificationSettingsDialog";
 
 // Recebidas, sem filtro.
 const panelQuery = notificationPagesQuery({});
@@ -51,7 +51,6 @@ function Section({
 // `size`: "icon-sm" ao lado de botões pequenos, como no topo da lista de conversas.
 export function NotificationBell({ size = "icon" }: { size?: "icon" | "icon-sm" }) {
   const [open, setOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const unread = useQuery(unreadNotificationsQuery).data ?? 0;
   const mute = useQuery(noticeMuteQuery);
@@ -155,7 +154,7 @@ export function NotificationBell({ size = "icon" }: { size?: "icon" | "icon-sm" 
                   aria-label="Configurações de notificação"
                   onClick={() => {
                     setOpen(false);
-                    setSettingsOpen(true);
+                    openNotificationSettings();
                   }}
                 >
                   <Settings />
@@ -206,7 +205,6 @@ export function NotificationBell({ size = "icon" }: { size?: "icon" | "icon-sm" 
           </div>
         </PopoverContent>
       </Popover>
-      <NotificationSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       <NotificationSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </>
   );

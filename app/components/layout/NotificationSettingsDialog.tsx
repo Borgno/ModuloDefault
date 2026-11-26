@@ -1,6 +1,12 @@
 import { BellRing, Volume2, VolumeX } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { SearchableSelect } from "~/components/patterns/SearchableSelect";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "~/components/ui/accordion";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -76,8 +82,33 @@ const timeFormat = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
-// Configurações de notificação (menu do perfil). Cada mudança vale na hora e fica neste navegador.
-export function NotificationSettingsDialog({
+// O modal existe uma vez só, no layout (NotificationSettingsHost), e quem quer abrir chama
+// openNotificationSettings(). Ele não fica dentro do menu do perfil nem do sininho porque quem o abre
+// pode desmontar logo depois: no modo "Expandir ao passar o mouse" a sidebar recolhe quando o menu
+// fecha, o perfil troca de árvore e o estado do modal se perdia junto.
+let settingsOpen = false;
+const listeners = new Set<() => void>();
+
+function setSettingsOpen(open: boolean) {
+  settingsOpen = open;
+  for (const listener of listeners) listener();
+}
+
+export const openNotificationSettings = () => setSettingsOpen(true);
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function NotificationSettingsHost() {
+  const open = useSyncExternalStore(subscribe, () => settingsOpen);
+  return <NotificationSettingsDialog open={open} onOpenChange={setSettingsOpen} />;
+}
+
+// Configurações de notificação (menu do perfil e engrenagem do sininho). Cada mudança vale na hora e
+// fica neste navegador. Silêncio e prévias ficam sempre à vista; som e cada tipo, no accordion.
+function NotificationSettingsDialog({
   open,
   onOpenChange,
 }: {
@@ -146,87 +177,107 @@ export function NotificationSettingsDialog({
               {permissionHint}
             </p>
           )}
-          <section aria-label="Som" className="space-y-3 pb-3">
+          <section aria-label="Silêncio" className="space-y-3 pb-3">
             <ToggleRow
               label="Silenciar notificações"
               description={mutedHint}
               checked={muted}
               onChange={(value) => updatePreferences({ ...prefs, muted: value, mutedUntil: null })}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-sm">Silêncio temporário</Label>
-                <SearchableSelect
-                  aria-label="Silêncio temporário"
-                  options={MUTE_DURATIONS}
-                  value=""
-                  onChange={setMuteDuration}
-                  placeholder="Escolher"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-sm">Som</Label>
-                <SearchableSelect
-                  aria-label="Som"
-                  options={SOUND_OPTIONS}
-                  value={prefs.sound}
-                  onChange={(value) => setSound(value as NotificationSound)}
-                />
-              </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm">Silêncio temporário</Label>
+              <SearchableSelect
+                aria-label="Silêncio temporário"
+                options={MUTE_DURATIONS}
+                value=""
+                onChange={setMuteDuration}
+                placeholder="Escolher"
+              />
             </div>
-            <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm">Volume</Label>
-                <span className="font-inter text-xs text-muted-foreground">
-                  {Math.round(volume * 100)}%
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                {volume === 0 ? (
-                  <VolumeX className="size-4 text-muted-foreground" />
-                ) : (
-                  <Volume2 className="size-4 text-muted-foreground" />
-                )}
-                <Slider
-                  aria-label="Volume"
-                  value={[volume]}
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  onValueChange={([value]) => setDragVolume(value)}
-                  onValueCommit={([value]) => {
-                    setDragVolume(null);
-                    updatePreferences({ ...prefs, volume: value });
-                    previewSound(prefs.sound, value);
-                  }}
-                />
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => previewSound(prefs.sound, volume)}
-            >
-              <Volume2 />
-              Testar som
-            </Button>
           </section>
-          {KINDS.map(({ kind, title, description }) => (
-            <section key={kind} aria-label={title} className="border-t py-1">
-              <h3 className="pt-2 text-sm font-bold">{title}</h3>
-              <p className="font-inter text-xs text-muted-foreground">{description}</p>
-              <ToggleRow
-                label={`Mostrar notificações de ${title.toLowerCase()}`}
-                checked={prefs[kind].show}
-                onChange={(value) => setKind(kind, "show", value)}
-              />
-              <ToggleRow
-                label={`Tocar som de ${title.toLowerCase()}`}
-                checked={prefs[kind].sound}
-                onChange={(value) => setKind(kind, "sound", value)}
-              />
-            </section>
-          ))}
+          <Accordion type="multiple">
+            <AccordionItem value="sound">
+              <AccordionTrigger>
+                <span>
+                  Som
+                  <span className="block font-inter text-xs font-normal text-muted-foreground">
+                    {SOUND_LABELS[prefs.sound]}, volume {Math.round(volume * 100)}%
+                  </span>
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-sm">Som</Label>
+                  <SearchableSelect
+                    aria-label="Som"
+                    options={SOUND_OPTIONS}
+                    value={prefs.sound}
+                    onChange={(value) => setSound(value as NotificationSound)}
+                  />
+                </div>
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Volume</Label>
+                    <span className="font-inter text-xs text-muted-foreground">
+                      {Math.round(volume * 100)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {volume === 0 ? (
+                      <VolumeX className="size-4 text-muted-foreground" />
+                    ) : (
+                      <Volume2 className="size-4 text-muted-foreground" />
+                    )}
+                    <Slider
+                      aria-label="Volume"
+                      value={[volume]}
+                      min={0}
+                      max={1}
+                      step={0.1}
+                      onValueChange={([value]) => setDragVolume(value)}
+                      onValueCommit={([value]) => {
+                        setDragVolume(null);
+                        updatePreferences({ ...prefs, volume: value });
+                        previewSound(prefs.sound, value);
+                      }}
+                    />
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => previewSound(prefs.sound, volume)}
+                >
+                  <Volume2 />
+                  Testar som
+                </Button>
+              </AccordionContent>
+            </AccordionItem>
+            {KINDS.map(({ kind, title, description }) => (
+              <AccordionItem key={kind} value={kind}>
+                <AccordionTrigger>
+                  <span>
+                    {title}
+                    <span className="block font-inter text-xs font-normal text-muted-foreground">
+                      {description}
+                    </span>
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <ToggleRow
+                    label={`Mostrar notificações de ${title.toLowerCase()}`}
+                    checked={prefs[kind].show}
+                    onChange={(value) => setKind(kind, "show", value)}
+                  />
+                  <ToggleRow
+                    label={`Tocar som de ${title.toLowerCase()}`}
+                    checked={prefs[kind].sound}
+                    onChange={(value) => setKind(kind, "sound", value)}
+                  />
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
           <div className="border-t pt-1">
             <ToggleRow
               label="Mostrar prévias"

@@ -12,6 +12,7 @@ import {
   leaveNotifications,
   NotificationConnection,
 } from "~/components/layout/NotificationConnection";
+import { NotificationSettingsHost } from "~/components/layout/NotificationSettingsDialog";
 // @modulo:fim
 import { isUnauthorized } from "~/lib/api";
 import { loginPath, logout, markSignedOut, meQuery, requireSessionUser } from "~/lib/auth";
@@ -117,6 +118,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
       <TopProgress />
       {/* @modulo:notificacoes */}
       {user && <NotificationConnection user={user} />}
+      {user && <NotificationSettingsHost />}
       {/* @modulo:fim */}
       <div className="flex h-dvh w-screen overflow-hidden">
         {user && (

@@ -171,9 +171,6 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 - Busca global (Ctrl+K, ⌘K no Mac, e o botão "Buscar" na sidebar e na barra inferior) acha as telas
   do menu e os registros das fontes em `app/config/search.ts`. No template a fonte são os usuários;
   cada projeto troca ou soma as fontes do seu domínio, com a mesma gramática de busca da lista.
-- Busca global (Ctrl+K, ⌘K no Mac, e o botão "Buscar" na sidebar e na barra inferior) acha as telas
-  do menu e os registros das fontes em `app/config/search.ts`. No template a fonte são os usuários;
-  cada projeto troca ou soma as fontes do seu domínio, com a mesma gramática de busca da lista.
 - Toda lista é pesquisável: o `DataTable` exige `search` e mostra busca e filtros dentro do card, e a
   rota da API aceita `?search=`. Os filtros vão num `FilterButton` (popover com contador e "Limpar
   filtros"), cada um num `FilterField`. O valor padrão de um filtro fica fora da URL.
