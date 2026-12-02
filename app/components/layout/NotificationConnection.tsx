@@ -33,7 +33,6 @@ import {
 import { soundOn, type AppNotification, type NotificationKind } from "~/types/notification";
 import type { User } from "~/types/user";
 import { noticeNotification } from "~shared/notificationText";
-// @modulo:chat
 import {
   applyConversation,
   applyMessage,
@@ -43,7 +42,6 @@ import {
 import { requestComposerFocus } from "~/lib/chat/composerFocus";
 import type { Conversation, Message } from "~/types/chat";
 import { messageNotification, reactionNotification } from "~shared/notificationText";
-// @modulo:fim
 
 // Parâmetro com que o service worker abre o app pelo clique numa notificação de push.
 const OPENED_PARAM = "notificacao";
@@ -52,10 +50,8 @@ const OPENED_PARAM = "notificacao";
 // WhatsApp Web; o contador da aba e da sidebar continua.
 const inUse = () => document.hasFocus() && document.visibilityState === "visible";
 
-// @modulo:chat
 const isUnread = (conversation: Conversation) =>
   conversation.unreadCount > 0 || conversation.markedUnread;
-// @modulo:fim
 
 // Notificação e som de um aviso, conforme as configurações do tipo dele. O som é o do app; depois de
 // um F5 sem clique o navegador não deixa a página tocar, e aí vai o som do sistema.
@@ -87,9 +83,7 @@ export function NotificationConnection({ user }: { user: User }) {
   const [pushEndpoint, setPushEndpoint] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const notices = useQuery(unreadNotificationsQuery);
-  // @modulo:chat
   const conversations = useQuery(unreadConversationsQuery);
-  // @modulo:fim
   const noticeMute = useQuery(noticeMuteQuery);
   const noticeMuteRef = useRef(noticeMute.data);
   useEffect(() => {
@@ -104,14 +98,12 @@ export function NotificationConnection({ user }: { user: User }) {
     if (url) navigateRef.current(url);
     void api.patch(`/notifications/${id}`, { read: true }).catch(() => {});
   });
-  // @modulo:chat
   // Abre a conversa com o cursor no campo, de qualquer tela.
   const openConversationRef = useRef((id: string) => {
     window.focus();
     requestComposerFocus(id);
     navigateRef.current(`/chat?c=${id}`);
   });
-  // @modulo:fim
 
   // Configurações de quem entrou, guardadas neste navegador.
   useEffect(() => {
@@ -148,7 +140,6 @@ export function NotificationConnection({ user }: { user: User }) {
       });
     };
 
-    // @modulo:chat
     // Mensagem de outra pessoa. Silenciada ou arquivada só avisa a dirigida a você; grupo agitado
     // fica 15 s sem avisar.
     const onMessage = (message: Message, conversation: Conversation) => {
@@ -197,7 +188,6 @@ export function NotificationConnection({ user }: { user: User }) {
         onClick: () => openConversationRef.current(conversation.id),
       });
     };
-    // @modulo:fim
 
     const onEvent = (event: RealtimeEvent) => {
       switch (event.type) {
@@ -215,7 +205,6 @@ export function NotificationConnection({ user }: { user: User }) {
             mutedUntil: event.mutedUntil,
           });
           break;
-        // @modulo:chat
         case "conversation":
           applyConversation(queryClient, event.conversation);
           // Lida aqui, em outra aba ou em outro computador: a notificação dela some.
@@ -235,7 +224,6 @@ export function NotificationConnection({ user }: { user: User }) {
           applyConversation(queryClient, event.conversation);
           if (event.reaction) onReaction(event.conversation, event.reaction);
           break;
-        // @modulo:fim
       }
     };
 
@@ -247,10 +235,8 @@ export function NotificationConnection({ user }: { user: User }) {
         // O que chegou com a conexão caída.
         void queryClient.invalidateQueries({ queryKey: ["notifications"] });
         const unreadIds = [unreadNotificationIds()];
-        // @modulo:chat
         void queryClient.invalidateQueries({ queryKey: ["chat"] });
         unreadIds.push(unreadConversationIds());
-        // @modulo:fim
         void Promise.all(unreadIds)
           .then((lists) => closeSystemNotificationsExcept(lists.flat()))
           .catch(() => {});
@@ -261,9 +247,7 @@ export function NotificationConnection({ user }: { user: User }) {
 
   // Contador da aba: avisos (fora os silenciados) e conversas com mensagem não lida.
   const counts = [isMutedNow(noticeMute.data) ? 0 : (notices.data ?? 0)];
-  // @modulo:chat
   counts.push(conversations.data ?? 0);
-  // @modulo:fim
   const unread = counts.reduce((sum, count) => sum + count, 0);
 
   // A troca de tela troca o título (meta da rota): o "(N)" volta na frente dele.
@@ -303,12 +287,10 @@ export function NotificationConnection({ user }: { user: User }) {
         kind?: string;
       } | null;
       if (data?.type !== "abrir-notificacao" || typeof data.id !== "string") return;
-      // @modulo:chat
       if (data.kind === "conversation") {
         openConversationRef.current(data.id);
         return;
       }
-      // @modulo:fim
       openNoticeRef.current(data.id, data.url ?? null);
     };
     navigator.serviceWorker?.addEventListener("message", onWorkerMessage);
@@ -345,12 +327,10 @@ export function NotificationConnection({ user }: { user: User }) {
 // Aberto pelo clique num push: na conversa, o cursor vai para o campo; no aviso, ele é marcado como
 // lido.
 function openedFromPush(id: string) {
-  // @modulo:chat
   if (window.location.pathname.startsWith("/chat")) {
     requestComposerFocus(id);
     return;
   }
-  // @modulo:fim
   void api.patch(`/notifications/${id}`, { read: true }).catch(() => {});
 }
 

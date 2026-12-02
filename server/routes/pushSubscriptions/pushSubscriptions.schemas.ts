@@ -10,10 +10,8 @@ export const CreatePushSubscriptionSchema = z
     preferences: z
       .object({
         notices: KindPreferencesSchema,
-        // @modulo:chat
         messages: KindPreferencesSchema,
         groups: KindPreferencesSchema,
-        // @modulo:fim
         previews: z.boolean(),
       })
       .partial()

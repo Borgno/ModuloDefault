@@ -3,13 +3,7 @@
 // pela página e pelo servidor (shared/ não importa app/ nem server/).
 
 // Cada tipo de aviso tem as próprias: avisos do sistema e, com o chat, conversas de duas pessoas e grupos.
-export const NOTIFICATION_KINDS = [
-  "notices",
-  // @modulo:chat
-  "messages",
-  "groups",
-  // @modulo:fim
-] as const;
+export const NOTIFICATION_KINDS = ["notices", "messages", "groups"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export type KindPreferences = {
@@ -37,10 +31,8 @@ export type NotificationPreferences = Record<NotificationKind, KindPreferences> 
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   notices: { show: true, sound: true },
-  // @modulo:chat
   messages: { show: true, sound: true },
   groups: { show: true, sound: true },
-  // @modulo:fim
   previews: true,
   muted: false,
   mutedUntil: null,
@@ -77,10 +69,8 @@ export function normalizeNotificationPreferences(raw: unknown): NotificationPref
   };
   return {
     notices: kind("notices"),
-    // @modulo:chat
     messages: kind("messages"),
     groups: kind("groups"),
-    // @modulo:fim
     previews: pickBoolean(source.previews, d.previews),
     muted: pickBoolean(source.muted, d.muted),
     mutedUntil:

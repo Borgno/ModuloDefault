@@ -1,7 +1,5 @@
-// @modulo:chat
 import { useQuery } from "@tanstack/react-query";
 import { unreadConversationsQuery } from "~/lib/chat/chat.queries";
-// @modulo:fim
 import type { NavItem } from "~/config/navigation";
 
 type Counter = { count: number; muted: boolean };
@@ -13,10 +11,8 @@ const NO_COUNT: Counter = { count: 0, muted: false };
 // usam. Um módulo com contador acrescenta o dele aqui.
 export function useNavCounter(counter: NavItem["counter"]): Counter {
   const counts: Record<string, Counter> = {};
-  // @modulo:chat
   const conversations = useQuery(unreadConversationsQuery);
   counts.unreadConversations = { count: conversations.data ?? 0, muted: false };
-  // @modulo:fim
   return (counter && counts[counter]) || NO_COUNT;
 }
 

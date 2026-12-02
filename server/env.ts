@@ -16,7 +16,6 @@ const schema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3001),
   // Chave do HMAC que assina o cookie de sessão. Trocar invalida todas as sessões abertas.
   SESSION_SECRET: z.string().min(32, "use ao menos 32 caracteres"),
-  // @modulo:notificacoes
   // Par VAPID do Web Push, próprio de cada deploy: bunx web-push generate-vapid-keys. Trocar invalida
   // as inscrições (os navegadores se inscrevem de novo ao abrir o app). Obrigatório em produção; em dev
   // e teste, sem ele, um par é gerado a cada start.
@@ -27,7 +26,6 @@ const schema = z.object({
     .string()
     .regex(/^(mailto:|https:\/\/)/, "use mailto: ou https://")
     .default("mailto:notificacoes@localhost"),
-  // @modulo:fim
 });
 
 const parsed = schema.safeParse(process.env);
@@ -39,14 +37,12 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
-// @modulo:notificacoes
 if (env.NODE_ENV === "production" && !(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)) {
   console.error(
     "Variáveis de ambiente inválidas:\n✖ VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY são obrigatórias em produção",
   );
   process.exit(1);
 }
-// @modulo:fim
 
 // Fora do dev há um processo só, servindo o build (SPA e API na mesma porta): em produção e no e2e,
 // que roda o build com NODE_ENV=test para ter os usuários do seed. Em dev o Hono fica atrás do Vite.

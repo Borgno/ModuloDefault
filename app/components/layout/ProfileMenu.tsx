@@ -12,11 +12,9 @@ import { ROLE_LABELS } from "~/lib/labels";
 import { useTheme } from "~/lib/theme";
 import { cn } from "~/lib/utils";
 import type { User } from "~/types/user";
-// @modulo:notificacoes
 import { Bell } from "lucide-react";
 import { useRef } from "react";
 import { openNotificationSettings } from "./NotificationSettingsDialog";
-// @modulo:fim
 
 type ProfileMenuProps = {
   user: User;
@@ -58,10 +56,8 @@ export function ProfileMenu({
 }: ProfileMenuProps) {
   const { theme, toggleTheme } = useTheme();
   const dark = theme === "dark";
-  // @modulo:notificacoes
   // Marca que o menu fechou para abrir as configurações, e o foco não deve voltar para o gatilho.
   const openingSettings = useRef(false);
-  // @modulo:fim
 
   return (
     <>
@@ -71,14 +67,12 @@ export function ProfileMenu({
           side={side}
           align={align}
           className="w-64 p-1.5"
-          // @modulo:notificacoes
           // Notificações abre uma janela: o foco fica nela, e não volta para o gatilho do menu.
           onCloseAutoFocus={(event) => {
             if (!openingSettings.current) return;
             openingSettings.current = false;
             event.preventDefault();
           }}
-          // @modulo:fim
         >
           <DropdownMenuLabel className="mb-1 rounded-lg bg-muted px-3 py-2.5 font-normal">
             <p className="truncate text-sm font-bold text-foreground">{user.fullName}</p>
@@ -108,7 +102,6 @@ export function ProfileMenu({
             </Link>
           </DropdownMenuItem>
 
-          {/* @modulo:notificacoes */}
           <DropdownMenuItem
             onSelect={() => {
               openingSettings.current = true;
@@ -119,7 +112,6 @@ export function ProfileMenu({
             <Bell />
             Notificações
           </DropdownMenuItem>
-          {/* @modulo:fim */}
 
           <DropdownMenuSeparator />
 

@@ -1,9 +1,7 @@
 import { ApiProblem } from "../../lib/problem";
 import { normalizeEmail, toPublicUser, type PublicUser } from "../users/users.service";
 import { usersStore } from "../users/users.store";
-// @modulo:notificacoes
 import { dropSessionSubscriptions } from "../notifications/push.service";
-// @modulo:fim
 import { recordFailure, recordSuccess, retryAfterSeconds } from "./loginThrottle.service";
 import { createSessionToken, readSessionToken, type Session } from "./session.service";
 
@@ -73,7 +71,5 @@ export async function issueSessionToken(userId: string, sessionId: string) {
 export async function endSession(token: string | undefined) {
   const session = readSessionToken(token);
   if (!session) return;
-  // @modulo:notificacoes
   await dropSessionSubscriptions(session.id);
-  // @modulo:fim
 }

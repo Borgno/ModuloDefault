@@ -60,16 +60,15 @@ Corolários:
 
 Cada domínio de `services/` tem três arquivos:
 
-| Arquivo                | O que tem                                                        | De quem               |
-| :--------------------- | :--------------------------------------------------------------- | :-------------------- |
-| `<domínio>.model.ts`   | Tipos dos registros e a interface do store (o contrato)          | Default, atualiza     |
-| `<domínio>.service.ts` | Regra de negócio. Fala com o store só pela interface             | Default, atualiza     |
-| `<domínio>.store.ts`   | Acesso a dados. No Default, em memória; no projeto, o banco dele | projeto (`doProjeto`) |
+| Arquivo                | O que tem                                                        |
+| :--------------------- | :--------------------------------------------------------------- |
+| `<domínio>.model.ts`   | Tipos dos registros e a interface do store (o contrato)          |
+| `<domínio>.service.ts` | Regra de negócio. Fala com o store só pela interface             |
+| `<domínio>.store.ts`   | Acesso a dados. No Default, em memória; no projeto, o banco dele |
 
 O Default não tem banco: o store dele guarda em memória para o template rodar sem nada instalado. O
 projeto com banco reescreve só os `*.store.ts`, mantendo a interface do model, e apaga o
-`memoryStore.ts`. Como os stores são `doProjeto` no `modulos.json`, a atualização do Default não mexe
-neles e a regra dos services continua chegando sem conflito.
+`memoryStore.ts`. A regra dos services não muda com o banco.
 
 - Todo método do store é `async`, mesmo em memória: o banco é, e o service já nasce com `await`.
 - O store devolve cópia do registro. O service nunca altera um registro para gravar: ele chama

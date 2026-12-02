@@ -1,14 +1,10 @@
 import { ApiProblem } from "../../lib/problem";
 import { parseSearch } from "../../lib/search";
 import { recordAudit } from "../audit/audit.service";
-// @modulo:notificacoes
 import { notifyUser } from "../notifications/notifications.service";
-// @modulo:fim
 import { generateTemporaryPassword } from "../auth/password.service";
 import type { RoleCode, UserRecord } from "./users.model";
-// @modulo:notificacoes
 import { ROLES } from "./users.model";
-// @modulo:fim
 import { usersStore } from "./users.store";
 
 export type { RoleCode, UserRecord };
@@ -98,9 +94,7 @@ export async function seedUsers() {
   }
 }
 
-// @modulo:notificacoes
 const roleName = (role: RoleCode) => ROLES.find((r) => r.code === role)?.name ?? role;
-// @modulo:fim
 
 // --- Gestão (admin) -------------------------------------------------------------------------
 
@@ -205,7 +199,6 @@ export async function updateUser(
     });
   }
 
-  // @modulo:notificacoes
   // Exemplo de uso das notificações: a pessoa fica sabendo do que um admin mudou na conta dela. Cada
   // projeto chama o notifyUser dos próprios eventos.
   if (id !== actorId && (roleChanged || (activeChanged && user.active))) {
@@ -227,7 +220,6 @@ export async function updateUser(
       });
     }
   }
-  // @modulo:fim
 
   return toPublicUser(user);
 }

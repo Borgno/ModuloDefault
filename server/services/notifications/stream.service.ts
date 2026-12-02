@@ -2,15 +2,12 @@
 // do processo: com mais de um processo atrás do proxy, a aba de um não recebe o evento do outro, e
 // isso pede um canal entre eles (Redis, LISTEN/NOTIFY do Postgres) antes de escalar.
 import type { NoticeMute, PublicNotification } from "./notifications.service";
-// @modulo:chat
 import type { ConversationSummary, PublicMessage } from "../chat/chat.service";
-// @modulo:fim
 
 // O nome do evento SSE é o `type`; o `data` vai como JSON.
 export type StreamEvent =
   // Notificação nova, com o total de não lidas depois dela.
   | { type: "notification"; data: { notification: PublicNotification; unread: number } }
-  // @modulo:chat
   // Conversa criada, lida, marcada, silenciada ou arquivada (aqui ou em outro navegador).
   | { type: "conversation"; data: { conversation: ConversationSummary } }
   // Mensagem nova numa conversa, com a conversa já como a pessoa vê.
@@ -24,7 +21,6 @@ export type StreamEvent =
         reaction: { authorName: string; emoji: string; text: string } | null;
       };
     }
-  // @modulo:fim
   // Notificações lidas (aqui ou em outro navegador): as do sistema fecham. `ids` null = todas.
   | { type: "read"; data: { ids: string[] | null; unread: number } }
   // Uma voltou a não lida, ou foi arquivada ou desarquivada: só o contador e a lista mudam.

@@ -1,9 +1,7 @@
 import type { RouteHandler } from "@hono/zod-openapi";
 import { setSessionCookie } from "../../lib/sessionCookie";
 import { issueSessionToken } from "../../services/auth/auth.service";
-// @modulo:notificacoes
 import { renewSessionSubscriptions } from "../../services/notifications/push.service";
-// @modulo:fim
 import { changeOwnPassword, updateOwnProfile } from "../../services/users/users.service";
 import type { HonoEnv } from "../../types";
 import type { changePasswordRoute, getMeRoute, updateMeRoute } from "./me.routes";
@@ -26,8 +24,6 @@ export const changePasswordHandler: RouteHandler<typeof changePasswordRoute, Hon
   // A troca derrubou todas as sessões do usuário, inclusive esta: reemite o cookie para quem trocou,
   // na mesma sessão, e o Web Push deste navegador continua valendo.
   setSessionCookie(c, await issueSessionToken(userId, session.id));
-  // @modulo:notificacoes
   await renewSessionSubscriptions(session.id, userId);
-  // @modulo:fim
   return c.body(null, 204);
 };

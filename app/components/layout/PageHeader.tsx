@@ -1,6 +1,4 @@
-// @modulo:notificacoes
 import { NotificationBell } from "./NotificationBell";
-// @modulo:fim
 
 type PageHeaderProps = {
   title: string;
@@ -21,9 +19,7 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
       {/* Botões da tela e, com as notificações, o sininho depois deles, em todas as telas. */}
       <div className="flex items-center gap-2">
         {actions}
-        {/* @modulo:notificacoes */}
         <NotificationBell />
-        {/* @modulo:fim */}
       </div>
     </header>
   );

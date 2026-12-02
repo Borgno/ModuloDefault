@@ -110,7 +110,6 @@ dados**; no front, **só
 - [docs/PATTERNS/API-DESIGN.md](docs/PATTERNS/API-DESIGN.md): regras da API e matriz de rotas
 - [docs/PATTERNS/FRONTEND-ARCH.md](docs/PATTERNS/FRONTEND-ARCH.md): colocation, dados, sessão, formulários
 - [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): tokens, tipografia, componentes
-- [docs/MODULOS.md](docs/MODULOS.md): criar projeto com os módulos escolhidos e atualizar por módulo
 - `CLAUDE.md` (e o symlink `AGENTS.md`): guia para agentes de código
 - `.agents/skills/`: `backend-domain`, `new-screen` e a skill oficial `react-router`
 
@@ -124,15 +123,15 @@ Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em 
 
 ## Criar um projeto a partir do template
 
-1. Do Default, escolha os módulos e gere o projeto:
-   `bun run modulos novo ../MeuProjeto --com chat --nome meu-projeto`. Sem `--com`, vem só o core.
-   Notificações e chat são opcionais (guia em [docs/MODULOS.md](docs/MODULOS.md)).
-2. Troque o nome em `app/config/app.ts` e no título do contrato em `server/app.ts`.
-3. O `.env` de dev já sai pronto (admin@borgno.local, senha test1234). Em staging e produção, gere um
+1. "Use this template" no GitHub, ou copie o repositório.
+2. Troque o nome em `package.json`, `app/config/app.ts` e no título do contrato em `server/app.ts`.
+3. Copie o `.env.example` para `.env` e gere o `SESSION_SECRET`. Em dev entram os usuários de teste
+   (`admin@borgno.local` e `user@borgno.local`, senha `test1234`). Em staging e produção, gere um
    `SESSION_SECRET` novo por ambiente.
 4. Crie o secret `RELEASE_PLEASE_TOKEN` no repositório, para o PR de release rodar o CI.
-5. Para trazer correções do Default depois: `bun run modulos atualizar ../MeuProjeto [módulo]`, que
-   mostra o que muda antes de gravar.
+5. Apague ou adapte o que o projeto não usa: notificações e chat são opcionais. O domínio de usuários
+   e a sessão ficam, porque o resto depende deles. O projeto com banco reescreve os `*.store.ts` (ver
+   [docs/PATTERNS/BACKEND-ARCH.md](docs/PATTERNS/BACKEND-ARCH.md)).
 
 ## Notificações e conversas
 

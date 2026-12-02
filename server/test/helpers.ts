@@ -1,10 +1,8 @@
 import { createApp } from "../app";
 import { resetStore } from "../lib/memoryStore";
 import { resetLoginThrottle } from "../services/auth/loginThrottle.service";
-// @modulo:notificacoes
 import { forgetSquelches } from "../services/notifications/push.service";
 import { closeAllStreams } from "../services/notifications/stream.service";
-// @modulo:fim
 import {
   SEED_ADMIN_EMAIL,
   SEED_PASSWORD,
@@ -18,10 +16,8 @@ export const USER_EMAIL = SEED_USER_EMAIL;
 
 export async function setupApp() {
   resetStore();
-  // @modulo:notificacoes
   closeAllStreams();
   forgetSquelches();
-  // @modulo:fim
   resetLoginThrottle();
   await seedUsers();
   return createApp();
