@@ -10,37 +10,44 @@ Procedimento operacional. O racional completo está em `docs/PATTERNS/BACKEND-AR
 
 ## Regras que não se negociam
 
-- **Só `server/services/` importa o store** (`server/lib/memoryStore.ts`) ou o client do banco. O lint
-  barra em `routes/` e `middleware/` com `ARCHITECTURE_VIOLATION`. Não contorne com `eslint-disable`.
+- **Só os `*.store.ts` de `server/services/` acessam dados** (`server/lib/memoryStore.ts` ou o client
+  do banco). O lint barra em qualquer outro arquivo do servidor, inclusive no service, com
+  `ARCHITECTURE_VIOLATION`. Não contorne com `eslint-disable`.
 - **Erro nunca é montado à mão.** Service e handler lançam `new ApiProblem(status, "CODE", "mensagem")`.
   Sem `try/catch` no handler.
 - **Path em camelCase, substantivo no plural, sem verbo.** Ação é o método HTTP. Filtro, busca,
   ordenação e paginação na query string.
 - Toda rota de lista aceita `search` na query (busca no servidor), além de paginação e ordenação. O
-  `search` é `searchSchema([...chaves])` de `server/schemas/common.ts`, e o service passa o termo por
-  `parseSearch` (`server/lib/search.ts`) com as chaves da lista: texto livre, `campo:valor` e o
-  período `de:`/`ate:`. Comparação com `matchesTerm`/`normalizeTerm` (sem acento e sem caixa).
+  `search` é `searchSchema([...chaves])` de `server/schemas/common.ts`, e o service interpreta o termo
+  com `parseSearch` (`server/lib/search.ts`) e as chaves da lista: texto livre, `campo:valor` e o
+  período `de:`/`ate:`. O store aplica o resultado, comparando com `matchesTerm`/`normalizeTerm` (sem
+  acento e sem caixa).
 - Sucesso sem envelope: recurso direto, ou `{ data, meta }` para lista (`listSchema` de
   `server/schemas/common.ts`).
 
 ## Passos para um recurso novo
 
-1. **Dados:** se precisar de uma coleção nova, adicione ao `store` em `server/lib/memoryStore.ts`.
-2. **Service** (`server/services/<dominio>/<dominio>.service.ts`): funções puras, sem `c`. Lê e escreve
-   no store, lança `ApiProblem` para inexistente (`404`) e conflito (`409`), grava `recordAudit` em toda
-   mudança que um admin precise rastrear.
-3. **Schemas** (`server/routes/<dominio>/<dominio>.schemas.ts`): `z` de `@hono/zod-openapi`, camelCase,
+1. **Model** (`server/services/<dominio>/<dominio>.model.ts`): tipos dos registros e a interface do
+   store, com todo método `async`.
+2. **Store** (`<dominio>.store.ts`): implementa a interface. No Default, guarda numa coleção nova do
+   `store` em `server/lib/memoryStore.ts` (incluída também no `resetStore`). Devolve cópia do registro;
+   busca, filtro, ordenação e paginação ficam aqui.
+3. **Service** (`<dominio>.service.ts`): regra de negócio, sem `c`. Fala com o store só pela interface
+   do model (`await`), lança `ApiProblem` para inexistente (`404`) e conflito (`409`), grava
+   `recordAudit` em toda mudança que um admin precise rastrear. Para gravar, chama `update` do store
+   com o que mudou, sem alterar o registro.
+4. **Schemas** (`server/routes/<dominio>/<dominio>.schemas.ts`): `z` de `@hono/zod-openapi`, camelCase,
    `.openapi("Nome")` nos schemas de corpo. Nunca `z.any()` em resposta.
-4. **Rotas** (`<dominio>.routes.ts`): `createRoute` com status de sucesso literais e erros em
+5. **Rotas** (`<dominio>.routes.ts`): `createRoute` com status de sucesso literais e erros em
    `...problemResponses(...)`, incluindo o `401`/`403` dos middlewares e o `422` de validação. Rota de
    admin: `middleware: [requireAuth(), requireRole("admin")]`.
-5. **Handlers** (`<dominio>.handlers.ts`): `RouteHandler<typeof rota, HonoEnv>`. Lê
-   `c.req.valid("json" | "param" | "query")`, chama o service, devolve `c.json(resultado, status)`.
+6. **Handlers** (`<dominio>.handlers.ts`): `RouteHandler<typeof rota, HonoEnv>`. Lê
+   `c.req.valid("json" | "param" | "query")`, faz `await` no service e devolve `c.json(resultado, status)` (handler `async`).
    Criação: `201` com header `Location` quando o recurso tem endereço próprio.
-6. **Wire** (`index.ts`): `const x = createRouter(); x.openapi(rota, handler); export default x;`.
-7. **Montar:** entrada em `server/routes/index.ts` e a tag no `doc31` de `server/app.ts`.
-8. **Documentar:** linha na matriz de path por método do `docs/PATTERNS/API-DESIGN.md`.
-9. **Testar** (`<dominio>.test.ts`, com `setupApp` e `loginAs` de `server/test/helpers.ts`): sucesso,
+7. **Wire** (`index.ts`): `const x = createRouter(); x.openapi(rota, handler); export default x;`.
+8. **Montar:** entrada em `server/routes/index.ts` e a tag no `doc31` de `server/app.ts`.
+9. **Documentar:** linha na matriz de path por método do `docs/PATTERNS/API-DESIGN.md`.
+10. **Testar** (`<dominio>.test.ts`, com `setupApp` e `loginAs` de `server/test/helpers.ts`): sucesso,
    `422`, `401`/`403`, e o conflito ou inexistente do domínio.
 
 ## Erro "_data not assignable to never"

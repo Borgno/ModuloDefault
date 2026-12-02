@@ -100,7 +100,8 @@ docs/                 # patterns e design system
 `dependencies` tem só o que o servidor importa em runtime, porque a imagem instala só elas. A exceção
 é o `isbot`: o React Router exige o pacote ali quando não há `app/entry.server.tsx`.
 
-A arquitetura em uma frase de cada lado: no servidor, **só `services/` acessa dados**; no front, **só
+A arquitetura em uma frase de cada lado: no servidor, **só os `*.store.ts` de `services/` acessam
+dados**; no front, **só
 `app/lib/api.ts` fala com o servidor**. O ESLint barra as duas violações com `ARCHITECTURE_VIOLATION`.
 
 ## Documentação
@@ -135,8 +136,8 @@ Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em 
 
 ## Notificações e conversas
 
-Qualquer módulo avisa um usuário com `notifyUser(userId, { title, body, url })`. O aviso aparece na
-tela Notificações e no contador da sidebar, põe `(N)` no título e no ícone da aba, e vira notificação
+Qualquer módulo avisa um usuário com `notifyUser(userId, { title, body, url })`. O aviso aparece no
+sininho de cada tela, com o número de não lidas, põe `(N)` no título e no ícone da aba, e vira notificação
 do sistema: pela página aberta (só com a janela sem foco) ou por Web Push com o app fechado. O par
 VAPID do push vem do `.env` (`bunx web-push generate-vapid-keys`), obrigatório em produção. Avisos podem ser arquivados e silenciados por 8
 horas, 1 semana ou sempre.

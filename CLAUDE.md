@@ -93,7 +93,8 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
   (`server/services/notifications/notifications.service.ts`). O exemplo do template está no
   `updateUser`: cargo mudado e conta reativada por um admin. `senderName` é o que a notificação mostra
   com a prévia desligada; `important` avisa mesmo com os avisos silenciados.
-- O aviso fica no store (tela `/notifications`, contador na sidebar e `(N)` na aba) e chega por dois
+- O aviso fica no store (painel do sininho no `PageHeader`, com o número de não lidas, e `(N)` na aba)
+  e chega por dois
   caminhos: as abas abertas pelo stream SSE de `GET /events`, e os navegadores sem o app
   aberto por Web Push (`public/sw.js`). O par VAPID vem do `.env` (`VAPID_PUBLIC_KEY`,
   `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), obrigatório em produção; em dev, sem ele, um par é gerado a
@@ -187,8 +188,9 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 ## Regras de arquitetura (garantidas pelo ESLint)
 
 - `app/` nunca importa nada de `server/`. O frontend fala com o backend só por `app/lib/api.ts`.
-- Acesso a dados só em `server/services/`. `server/routes/` e `server/middleware/` não importam o
-  store nem client de banco.
+- Acesso a dados só nos `*.store.ts` de `server/services/`. Nenhum outro arquivo do servidor (rotas,
+  middleware, os próprios services) importa o `memoryStore` nem client de banco.
+- `shared/` não importa `app/` nem `server/`.
 
 Uma violação aparece no lint como `ARCHITECTURE_VIOLATION`. Não contorne com `eslint-disable`: mova o
 código para a camada certa.

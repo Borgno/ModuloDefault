@@ -1,7 +1,7 @@
 ---
 tags: [design-system, frontend]
 status: current
-updated: 2026-09-21
+updated: 2026-12-02
 related:
   - ./PATTERNS/FRONTEND-ARCH.md
 ---
@@ -92,8 +92,12 @@ Inputs e selects têm `h-10`, fundo `bg-muted`, e borda `primary` no foco. Todo 
 
 - **Sidebar** (`md` para cima): cartão do perfil no topo, categorias de `app/config/navigation.ts`
   filtradas pela role, e no rodapé o controle do menu lateral.
-- **Menu do perfil** (`ProfileMenu`): abre no cartão do perfil, com nome, role e e-mail, tema escuro
-  (switch, sem fechar o menu), meu perfil e sair.
+- **Menu do perfil** (`ProfileMenu`): abre no cartão do perfil, com nome, cargo e e-mail, tema escuro
+  (switch, sem fechar o menu), meu perfil, notificações (abre as configurações) e sair.
+- **Busca global**: botão "Buscar" na sidebar (só a lupa quando recolhida) e lupa na barra inferior,
+  além do atalho Ctrl+K (⌘K no Mac).
+- **Sininho de notificações** (`NotificationBell`): na linha do título de cada tela, depois das ações
+  do `PageHeader`, com o número de não lidas (cinza quando os avisos estão silenciados).
 - **Categorias** recolhem pelo título, e o estado fica no navegador. Recolhida com a página atual
   dentro, o título fica em `primary`.
 - **Controle do menu lateral**: expandido (240px), recolhido (72px, com tooltip nos itens) e expandir
