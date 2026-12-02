@@ -73,54 +73,64 @@
 }
 
 .dark {
-  --background: #090b0e;
+  /* Grafite em vez de quase preto. Três camadas de superfície, cada uma mais clara: página, sidebar e
+     card, e por cima menu e modal. No escuro a sombra quase não aparece, então a separação vem do tom. */
+  --background: #13171e;
   --foreground: #f3f5f8;
-  --card: #0f1217;
+  --card: #1c222c;
   --card-foreground: #f3f5f8;
-  --popover: #0f1217;
+  --popover: #242b37;
   --popover-foreground: #f3f5f8;
 
-  --primary: #0066ff;
+  /* #0066ff fica abaixo de 4:1 sobre o card escuro. Este azul passa de 4,5:1 como texto em todas as
+     superfícies. O que fica sobre ele (logo, texto do botão preenchido, contadores) segue branco
+     como no tema claro. */
+  --primary: #4d94ff;
   --primary-foreground: #ffffff;
-  --primary-glow: rgba(0, 102, 255, 0.12);
+  --primary-glow: rgba(77, 148, 255, 0.16);
 
-  --secondary: rgba(255, 255, 255, 0.06);
+  --secondary: rgba(255, 255, 255, 0.08);
   --secondary-foreground: #f3f5f8;
-  --muted: rgba(255, 255, 255, 0.03);
-  --muted-foreground: #8e99a7;
-  --accent: rgba(255, 255, 255, 0.06);
+  --muted: rgba(255, 255, 255, 0.045);
+  --muted-foreground: #a7b1be;
+  --accent: rgba(255, 255, 255, 0.08);
   --accent-foreground: #f3f5f8;
 
-  --destructive: #ff4a5a;
-  --border: rgba(255, 255, 255, 0.2);
+  --destructive: #ff5f6d;
+  --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.2);
-  --ring: rgba(0, 102, 255, 0.4);
+  --ring: rgba(77, 148, 255, 0.5);
 
-  --sidebar: #090b0e;
+  --sidebar: #171c24;
   --sidebar-foreground: #f3f5f8;
-  --sidebar-primary: #0066ff;
+  --sidebar-primary: #4d94ff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgba(255, 255, 255, 0.06);
+  --sidebar-accent: rgba(255, 255, 255, 0.08);
   --sidebar-accent-foreground: #f3f5f8;
-  --sidebar-border: rgba(255, 255, 255, 0.2);
-  --sidebar-ring: rgba(0, 102, 255, 0.4);
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: rgba(77, 148, 255, 0.5);
 
-  --dim: #556070;
-  --success: #0066ff;
+  --dim: #8590a0; /* 4:1 sobre o card e o menu, para ícone e dica continuarem visíveis */
+  --success: #4d94ff;
   --warning: #ffb700;
-  --skeleton: #1b2532;
-  --badge-primary-fg: #4d94ff;
-  --badge-primary-bg: rgba(0, 102, 255, 0.12);
+  --skeleton: #2a323e;
+  --badge-primary-fg: #7ab0ff;
+  --badge-primary-bg: rgba(77, 148, 255, 0.16);
   --badge-destructive-fg: #ff4a5a;
   --badge-destructive-bg: rgba(255, 74, 90, 0.12);
   --badge-warning-fg: #ffb700;
   --badge-warning-bg: rgba(255, 183, 0, 0.12);
 
-  --elevation-card: 0 4px 12px rgba(0, 0, 0, 0.1);
-  --elevation-card-elevated: 0 10px 40px rgba(0, 0, 0, 0.1), 0 20px 50px rgba(0, 0, 0, 0.45);
-  --elevation-modal: 0 10px 40px rgba(0, 0, 0, 0.1), 0 20px 50px rgba(0, 0, 0, 0.45);
+  /* Fio claro no topo marca a borda de cima da superfície, e a sombra escura a de baixo. */
+  --elevation-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --elevation-card-elevated:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 40px rgba(0, 0, 0, 0.4),
+    0 20px 50px rgba(0, 0, 0, 0.5);
+  --elevation-modal:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 40px rgba(0, 0, 0, 0.5),
+    0 24px 60px rgba(0, 0, 0, 0.6);
   --elevation-primary-glow: 0 0 16px var(--primary-glow);
-  --scrollbar-thumb: rgba(255, 255, 255, 0.1);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.18);
 }
 
 @theme inline {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { findUserByEmail } from "../../services/users/users.service";
+import { usersStore } from "../../services/users/users.store";
 import { ADMIN_EMAIL, loginAs, setupApp, USER_EMAIL } from "../../test/helpers";
 
 let app: Awaited<ReturnType<typeof setupApp>>;
@@ -11,7 +12,7 @@ describe("GET /api/v1/userStats", () => {
   it("conta usuários por status e role, e lista os últimos logins", async () => {
     await loginAs(app, USER_EMAIL);
     const admin = await loginAs(app, ADMIN_EMAIL);
-    findUserByEmail(USER_EMAIL)!.mustChangePassword = true;
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { mustChangePassword: true });
 
     const res = await app.request("/api/v1/userStats", { headers: { Cookie: admin } });
     expect(res.status).toBe(200);

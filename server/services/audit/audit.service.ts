@@ -1,15 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { store, type AuditEventRecord } from "../../lib/memoryStore";
-import { paginate } from "../pagination";
+import { userNames } from "../users/users.service";
+import type { AuditAction, AuditEventRecord } from "./audit.model";
+import { auditStore } from "./audit.store";
 
-export type AuditAction =
-  | "user.created"
-  | "user.updated"
-  | "user.roleChanged"
-  | "user.deactivated"
-  | "user.activated"
-  | "user.passwordReset"
-  | "user.passwordChanged";
+export type { AuditAction };
 
 type AuditInput = {
   actorId: string | null;
@@ -19,15 +12,8 @@ type AuditInput = {
   data?: Record<string, unknown>;
 };
 
-export function recordAudit(input: AuditInput): AuditEventRecord {
-  const event: AuditEventRecord = {
-    id: randomUUID(),
-    data: {},
-    ...input,
-    createdAt: new Date(),
-  };
-  store.auditEvents.push(event);
-  return event;
+export function recordAudit(input: AuditInput): Promise<AuditEventRecord> {
+  return auditStore.insert({ data: {}, ...input });
 }
 
 export type PublicAuditEvent = {
@@ -40,30 +26,28 @@ export type PublicAuditEvent = {
   createdAt: string;
 };
 
-function toPublicEvent(event: AuditEventRecord): PublicAuditEvent {
-  const actor = event.actorId ? store.users.get(event.actorId) : undefined;
-  return {
-    id: event.id,
-    action: event.action,
-    actor: actor ? { id: actor.id, fullName: actor.fullName } : null,
-    targetType: event.targetType,
-    targetId: event.targetId,
-    data: event.data,
-    createdAt: event.createdAt.toISOString(),
-  };
-}
-
 // Mais recentes primeiro.
-export function listAuditEvents(query: {
+export async function listAuditEvents(query: {
   targetType?: string;
   targetId?: string;
   page: number;
   pageSize: number;
 }) {
-  const events = store.auditEvents
-    .filter((event) => !query.targetType || event.targetType === query.targetType)
-    .filter((event) => !query.targetId || event.targetId === query.targetId)
-    .toReversed();
-  const page = paginate(events, query.page, query.pageSize);
-  return { data: page.data.map(toPublicEvent), meta: page.meta };
+  const { data, total } = await auditStore.list(query);
+  const names = await userNames(data.flatMap((event) => (event.actorId ? [event.actorId] : [])));
+  return {
+    data: data.map((event): PublicAuditEvent => {
+      const actorName = event.actorId ? names.get(event.actorId) : undefined;
+      return {
+        id: event.id,
+        action: event.action,
+        actor: event.actorId && actorName ? { id: event.actorId, fullName: actorName } : null,
+        targetType: event.targetType,
+        targetId: event.targetId,
+        data: event.data,
+        createdAt: event.createdAt.toISOString(),
+      };
+    }),
+    meta: { page: query.page, pageSize: query.pageSize, total },
+  };
 }

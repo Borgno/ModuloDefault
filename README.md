@@ -37,16 +37,19 @@ Requisitos: Node.js 22.22 ou superior e bun 1.4.2 (fixado em `packageManager`).
 
 ```bash
 bun install
-cp .env.example .env   # preencha SESSION_SECRET (openssl rand -base64 48) e SEED_PASSWORD
+cp .env.example .env   # SESSION_SECRET (openssl rand -base64 48) e o par VAPID
 bun run dev            # front em http://localhost:3000, API em :3001
 ```
 
-Todo start recria dois usuários, com a senha de `SEED_PASSWORD`:
+Em dev e teste, todo start recria os dois usuários de teste, os mesmos em todos os sistemas:
 
-| E-mail             | Role  |
-| :----------------- | :---- |
-| `admin@local.test` | admin |
-| `user@local.test`  | user  |
+| E-mail               | Senha      | Role  |
+| :------------------- | :--------- | :---- |
+| `admin@borgno.local` | `test1234` | admin |
+| `user@borgno.local`  | `test1234` | user  |
+
+Em produção (`NODE_ENV=production`) o seed não roda e esses usuários não existem. Sem banco, o
+Default em produção não tem usuário: o primeiro admin é responsabilidade de cada projeto derivado.
 
 Um restart do servidor apaga o que foi criado pela tela.
 
@@ -79,9 +82,10 @@ app/                  # frontend
 server/               # backend
 ├── app.ts            # monta o app: /api/health, /api/v1, erros, SPA em produção
 ├── routes/           # um módulo por recurso (routes, handlers, schemas, index, teste)
-├── services/         # regra de negócio e todo acesso a dados
+├── services/         # regra de negócio (*.service.ts) e acesso a dados (*.store.ts)
 ├── middleware/       # sessão e role
-└── lib/              # store em memória, Problem Details, router
+└── lib/              # dados em memória, Problem Details, router
+shared/               # usado pelos dois lados: texto e preferências das notificações
 e2e/                  # testes do caminho do usuário
 docs/                 # patterns e design system
 ```
@@ -96,7 +100,8 @@ docs/                 # patterns e design system
 `dependencies` tem só o que o servidor importa em runtime, porque a imagem instala só elas. A exceção
 é o `isbot`: o React Router exige o pacote ali quando não há `app/entry.server.tsx`.
 
-A arquitetura em uma frase de cada lado: no servidor, **só `services/` acessa dados**; no front, **só
+A arquitetura em uma frase de cada lado: no servidor, **só os `*.store.ts` de `services/` acessam
+dados**; no front, **só
 `app/lib/api.ts` fala com o servidor**. O ESLint barra as duas violações com `ARCHITECTURE_VIOLATION`.
 
 ## Documentação
@@ -112,7 +117,7 @@ A arquitetura em uma frase de cada lado: no servidor, **só `services/` acessa d
 
 `Dockerfile` multi-stage: build com bun e Node, runtime `node:24-alpine` como usuário `node`, com
 `HEALTHCHECK` em `/api/health`. O `docker-compose.yml` é o do Dokploy: sem `ports:` publicadas, o
-domínio é cadastrado na aba Domains. Variáveis obrigatórias: `SESSION_SECRET` e `SEED_PASSWORD`.
+domínio é cadastrado na aba Domains. Variáveis obrigatórias: `SESSION_SECRET`, `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (`bunx web-push generate-vapid-keys`).
 
 Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em Conventional Commits.
 
@@ -120,10 +125,26 @@ Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em 
 
 1. "Use this template" no GitHub, ou copie o repositório.
 2. Troque o nome em `package.json`, `app/config/app.ts` e no título do contrato em `server/app.ts`.
-3. Gere um `SESSION_SECRET` novo por ambiente.
+3. Copie o `.env.example` para `.env` e gere o `SESSION_SECRET`. Em dev entram os usuários de teste
+   (`admin@borgno.local` e `user@borgno.local`, senha `test1234`). Em staging e produção, gere um
+   `SESSION_SECRET` novo por ambiente.
 4. Crie o secret `RELEASE_PLEASE_TOKEN` no repositório, para o PR de release rodar o CI.
-5. Apague ou adapte o que o projeto não usa. O domínio de usuários e a sessão ficam: o resto depende
-   deles.
+5. Apague ou adapte o que o projeto não usa: notificações e chat são opcionais. O domínio de usuários
+   e a sessão ficam, porque o resto depende deles. O projeto com banco reescreve os `*.store.ts` (ver
+   [docs/PATTERNS/BACKEND-ARCH.md](docs/PATTERNS/BACKEND-ARCH.md)).
+
+## Notificações e conversas
+
+Qualquer módulo avisa um usuário com `notifyUser(userId, { title, body, url })`. O aviso aparece no
+sininho de cada tela, com o número de não lidas, põe `(N)` no título e no ícone da aba, e vira notificação
+do sistema: pela página aberta (só com a janela sem foco) ou por Web Push com o app fechado. O par
+VAPID do push vem do `.env` (`bunx web-push generate-vapid-keys`), obrigatório em produção. Avisos podem ser arquivados e silenciados por 8
+horas, 1 semana ou sempre.
+
+A tela Conversas é um chat entre os usuários, de duas pessoas ou em grupo, com não lidas, menção,
+resposta citada e reações. Cada pessoa marca como não lida, silencia e arquiva as próprias conversas,
+e configura no menu do perfil, separado para mensagens, grupos e avisos, se quer notificação, som e
+prévia. Detalhes em `CLAUDE.md`, seções Notificações e Conversas.
 
 ## Próxima etapa
 

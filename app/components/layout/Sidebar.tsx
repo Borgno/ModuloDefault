@@ -1,4 +1,11 @@
-import { ChevronDown, ChevronsUpDown, Layers, PanelLeft, User as UserIcon } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronsUpDown,
+  Layers,
+  PanelLeft,
+  Search,
+  User as UserIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import {
@@ -13,8 +20,10 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { APP_NAME } from "~/config/app";
 import { visibleNavigation, type NavItem, type NavSection } from "~/config/navigation";
+import { formatCounter, useNavCounter } from "~/hooks/useNavCounter";
 import { cn } from "~/lib/utils";
 import type { User } from "~/types/user";
+import { GlobalSearchButton, shortcutLabel, useOpenGlobalSearch } from "./GlobalSearch";
 import { ProfileMenu } from "./ProfileMenu";
 
 export type SidebarMode = "expanded" | "collapsed" | "hover";
@@ -79,12 +88,14 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
   // dentro do TooltipTrigger (Slot do Radix), que mescla className como texto e quebraria a função.
   const active = isItemActive(item, pathname);
   const Icon = item.icon;
+  const { count, muted } = useNavCounter(item.counter);
+  const label = count > 0 ? `${item.label} (${formatCounter(count)})` : item.label;
   return (
-    <WithTooltip label={item.label} show={collapsed}>
+    <WithTooltip label={label} show={collapsed}>
       <NavLink
         to={item.to}
         end={item.end}
-        aria-label={collapsed ? item.label : undefined}
+        aria-label={collapsed || count > 0 ? label : undefined}
         className={cn(
           "group/item relative flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-all duration-200 ease-ui",
           collapsed && "justify-center px-0",
@@ -93,10 +104,30 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
             : "text-muted-foreground hover:bg-accent hover:text-foreground",
         )}
       >
-        <IconBox active={active}>
-          <Icon size={14} />
-        </IconBox>
-        {!collapsed && <span>{item.label}</span>}
+        <span className="relative">
+          <IconBox active={active}>
+            <Icon size={14} />
+          </IconBox>
+          {collapsed && count > 0 && (
+            <span
+              className={cn(
+                "absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-sidebar",
+                muted ? "bg-muted-foreground" : "bg-primary",
+              )}
+            />
+          )}
+        </span>
+        {!collapsed && <span className="flex-1">{item.label}</span>}
+        {!collapsed && count > 0 && (
+          <span
+            className={cn(
+              "rounded-full px-1.5 font-mono text-[10px] leading-4 text-primary-foreground",
+              muted ? "bg-muted-foreground" : "bg-primary",
+            )}
+          >
+            {formatCounter(count)}
+          </span>
+        )}
       </NavLink>
     </WithTooltip>
   );
@@ -220,6 +251,7 @@ export function Sidebar({ user, mode, onModeChange, onLogout }: SidebarProps) {
   const peeking = mode === "hover" && (hovered || focused || controlMenuOpen || profileMenuOpen);
   const collapsed = mode === "collapsed" || (mode === "hover" && !peeking);
   const onProfile = pathname === "/profile";
+  const openSearch = useOpenGlobalSearch();
 
   // Entrada e saída do ponteiro pelos eventos nativos. O onMouseEnter/onMouseLeave do React é emulado
   // a partir de mouseover/mouseout; quando a sidebar abre, os links são recriados embaixo do ponteiro,
@@ -348,7 +380,7 @@ export function Sidebar({ user, mode, onModeChange, onLogout }: SidebarProps) {
           </DropdownMenu>
         </div>
 
-        <div className="mb-2 shrink-0 border-b border-sidebar-border p-2">
+        <div className="mb-2 shrink-0 space-y-2 border-b border-sidebar-border p-2">
           {collapsed ? (
             <Tooltip>
               <ProfileMenu
@@ -365,6 +397,24 @@ export function Sidebar({ user, mode, onModeChange, onLogout }: SidebarProps) {
             <ProfileMenu user={user} onLogout={onLogout} onOpenChange={setProfileMenuOpen}>
               {profileButton}
             </ProfileMenu>
+          )}
+          {/* Busca global, para quem não conhece o Ctrl+K. Recolhida, só a lupa com o atalho no tooltip. */}
+          {collapsed ? (
+            <WithTooltip label={`Buscar (${shortcutLabel()})`} show>
+              <button
+                type="button"
+                onClick={openSearch}
+                aria-label="Buscar"
+                aria-keyshortcuts="Control+K Meta+K"
+                className="group/item flex w-full justify-center rounded-lg p-1.5 transition-colors duration-200 ease-ui hover:bg-accent"
+              >
+                <IconBox active={false}>
+                  <Search size={14} />
+                </IconBox>
+              </button>
+            </WithTooltip>
+          ) : (
+            <GlobalSearchButton />
           )}
         </div>
 

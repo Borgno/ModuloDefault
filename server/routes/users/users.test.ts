@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { store } from "../../lib/memoryStore";
 import { findUserByEmail } from "../../services/users/users.service";
+import { usersStore } from "../../services/users/users.store";
 import {
   ADMIN_EMAIL,
   jsonRequest,
@@ -28,7 +29,12 @@ beforeEach(async () => {
 });
 
 const get = (path: string, cookie = admin) => app.request(path, { headers: { Cookie: cookie } });
-const newUser = { email: "ana@local.test", fullName: "Ana", role: "user", password: "inicial-123" };
+const newUser = {
+  email: "ana@borgno.local",
+  fullName: "Ana",
+  role: "user",
+  password: "inicial-123",
+};
 
 async function createAna() {
   const res = await app.request("/api/v1/users", jsonRequest("POST", newUser, admin));
@@ -60,14 +66,37 @@ describe("GET /api/v1/users", () => {
   it("filtra por busca, role e status na query", async () => {
     await createAna();
     const bySearch = (await (await get("/api/v1/users?search=ANA")).json()) as ListBody;
-    expect(bySearch.data.map((u) => u.email)).toEqual(["ana@local.test"]);
+    expect(bySearch.data.map((u) => u.email)).toEqual(["ana@borgno.local"]);
 
     const byRole = (await (await get("/api/v1/users?role=admin")).json()) as ListBody;
     expect(byRole.data.map((u) => u.email)).toEqual([ADMIN_EMAIL]);
 
-    findUserByEmail(USER_EMAIL)!.active = false;
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { active: false });
     const inactive = (await (await get("/api/v1/users?active=false")).json()) as ListBody;
     expect(inactive.data.map((u) => u.email)).toEqual([USER_EMAIL]);
+  });
+
+  it("a busca aceita campo:valor, período e texto sem acento", async () => {
+    await createAna();
+    const emails = async (search: string) => {
+      const body = (await (
+        await get(`/api/v1/users?search=${encodeURIComponent(search)}`)
+      ).json()) as ListBody;
+      return body.data.map((u) => u.email);
+    };
+
+    expect(await emails("usuario")).toEqual([USER_EMAIL]);
+    expect(await emails("cargo:administrador")).toEqual([ADMIN_EMAIL]);
+    expect(await emails("cargo:user email:ana")).toEqual(["ana@borgno.local"]);
+    expect(await emails("ate:01/01/2000")).toEqual([]);
+
+    await usersStore.update((await findUserByEmail(USER_EMAIL))!.id, { active: false });
+    expect(await emails("status:inativo")).toEqual([USER_EMAIL]);
+    expect(await emails("status:ati")).toEqual([ADMIN_EMAIL, "ana@borgno.local"]);
+  });
+
+  it("busca com menos de 3 caracteres responde 422", async () => {
+    expect((await get("/api/v1/users?search=an")).status).toBe(422);
   });
 
   it("pagina e ordena de forma decrescente", async () => {
@@ -94,7 +123,7 @@ describe("POST /api/v1/users", () => {
     const body = (await res.json()) as UserBody;
     expect(res.headers.get("Location")).toBe(`/api/v1/users/${body.id}`);
     expect(body).toMatchObject({
-      email: "ana@local.test",
+      email: "ana@borgno.local",
       role: "user",
       active: true,
       mustChangePassword: true,
@@ -105,7 +134,7 @@ describe("POST /api/v1/users", () => {
   it("responde 409 EMAIL_TAKEN com o campo, mesmo com maiúsculas", async () => {
     const res = await app.request(
       "/api/v1/users",
-      jsonRequest("POST", { ...newUser, email: "USER@local.test" }, admin),
+      jsonRequest("POST", { ...newUser, email: "USER@borgno.local" }, admin),
     );
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ code: "EMAIL_TAKEN", errors: [{ field: "email" }] });
@@ -161,14 +190,14 @@ describe("PATCH /api/v1/users/{id}", () => {
 
   it("desativar derruba a sessão do usuário na hora", async () => {
     const user = await loginAs(app, USER_EMAIL);
-    const target = findUserByEmail(USER_EMAIL)!;
+    const target = (await findUserByEmail(USER_EMAIL))!;
     await app.request(`/api/v1/users/${target.id}`, jsonRequest("PATCH", { active: false }, admin));
     expect((await get("/api/v1/me", user)).status).toBe(401);
     expect(store.auditEvents.at(-1)).toMatchObject({ action: "user.deactivated" });
   });
 
   it("o admin não desativa nem rebaixa a si mesmo", async () => {
-    const me = findUserByEmail(ADMIN_EMAIL)!;
+    const me = (await findUserByEmail(ADMIN_EMAIL))!;
     for (const patch of [{ active: false }, { role: "user" }]) {
       const res = await app.request(`/api/v1/users/${me.id}`, jsonRequest("PATCH", patch, admin));
       expect(res.status).toBe(409);
@@ -186,7 +215,7 @@ describe("PATCH /api/v1/users/{id}", () => {
 describe("POST /api/v1/users/{id}/passwordResets", () => {
   it("gera senha temporária, derruba a sessão do usuário e obriga a troca", async () => {
     const userSession = await loginAs(app, USER_EMAIL);
-    const target = findUserByEmail(USER_EMAIL)!;
+    const target = (await findUserByEmail(USER_EMAIL))!;
 
     const res = await app.request(
       `/api/v1/users/${target.id}/passwordResets`,

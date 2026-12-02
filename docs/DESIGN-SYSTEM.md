@@ -1,7 +1,7 @@
 ---
 tags: [design-system, frontend]
 status: current
-updated: 2026-09-21
+updated: 2026-12-02
 related:
   - ./PATTERNS/FRONTEND-ARCH.md
 ---
@@ -92,8 +92,12 @@ Inputs e selects têm `h-10`, fundo `bg-muted`, e borda `primary` no foco. Todo 
 
 - **Sidebar** (`md` para cima): cartão do perfil no topo, categorias de `app/config/navigation.ts`
   filtradas pela role, e no rodapé o controle do menu lateral.
-- **Menu do perfil** (`ProfileMenu`): abre no cartão do perfil, com nome, role e e-mail, tema escuro
-  (switch, sem fechar o menu), meu perfil e sair.
+- **Menu do perfil** (`ProfileMenu`): abre no cartão do perfil, com nome, cargo e e-mail, tema escuro
+  (switch, sem fechar o menu), meu perfil, notificações (abre as configurações) e sair.
+- **Busca global**: botão "Buscar" na sidebar (só a lupa quando recolhida) e lupa na barra inferior,
+  além do atalho Ctrl+K (⌘K no Mac).
+- **Sininho de notificações** (`NotificationBell`): na linha do título de cada tela, depois das ações
+  do `PageHeader`, com o número de não lidas (cinza quando os avisos estão silenciados).
 - **Categorias** recolhem pelo título, e o estado fica no navegador. Recolhida com a página atual
   dentro, o título fica em `primary`.
 - **Controle do menu lateral**: expandido (240px), recolhido (72px, com tooltip nos itens) e expandir
@@ -117,4 +121,17 @@ O tema escuro é a classe `.dark` no `<html>`, gravada no `localStorage` (`theme
 - [ ] Toda superfície interativa tem hover e foco visível.
 - [ ] Estados de carregamento, vazio e erro distintos.
 - [ ] Modal e drawer fecham no Esc e devolvem o foco.
-- [ ] Conferido nos dois temas e em viewport de celular.
+- [ ] Conferido nos dois temas e em viewport de celular (390px), sem rolagem horizontal.
+
+## Celular
+
+Abaixo de `md` (768px) a sidebar vira a barra inferior (`MobileNav`) e:
+
+- O `DataTable` vira lista de cards. A primeira coluna é o título do card, e as outras viram pares de
+  rótulo e valor. Coluna secundária sai do card com `hideOnMobile`. Quando o padrão fica alto, a
+  página passa `mobileCard` com o card dela (a gestão de usuários usa duas linhas, sem rótulos).
+- Acima dos cards fica uma linha pequena com a contagem (`countLabel`) e a ordenação, que no desktop é
+  o clique no cabeçalho: "2 usuários · Nome A–Z". `sortLabels` na coluna dá o nome das duas direções.
+- O `EntityDrawer` ocupa a largura toda.
+- Altura de tela é `h-dvh`, nunca `h-screen`: no celular o `100vh` conta a barra do navegador e
+  esconde o fim da tela.

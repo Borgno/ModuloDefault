@@ -1,13 +1,15 @@
-import { randomUUID } from "node:crypto";
 import { ApiProblem } from "../../lib/problem";
-import { store, type RoleCode, type UserRecord } from "../../lib/memoryStore";
+import { parseSearch } from "../../lib/search";
 import { recordAudit } from "../audit/audit.service";
-import { generateTemporaryPassword, hashPassword, verifyPassword } from "../auth/password.service";
-import { paginate, sortBy } from "../pagination";
+import { notifyUser } from "../notifications/notifications.service";
+import { generateTemporaryPassword } from "../auth/password.service";
+import type { RoleCode, UserRecord } from "./users.model";
+import { ROLES } from "./users.model";
+import { usersStore } from "./users.store";
 
-export type { RoleCode };
+export type { RoleCode, UserRecord };
 
-// O que sai do servidor. Nunca inclui o hash da senha nem o sessionVersion.
+// O que sai do servidor. Nunca inclui o sessionVersion.
 export type PublicUser = {
   id: string;
   email: string;
@@ -39,27 +41,23 @@ export function normalizeEmail(email: string) {
 }
 
 export function findUserByEmail(email: string) {
-  const normalized = normalizeEmail(email);
-  for (const user of store.users.values()) if (user.email === normalized) return user;
-  return undefined;
+  return usersStore.findByEmail(normalizeEmail(email));
 }
 
-export function getUserRecord(id: string) {
-  const user = store.users.get(id);
+export async function getUserRecord(id: string) {
+  const user = await usersStore.findById(id);
   if (!user) throw new ApiProblem(404, "USER_NOT_FOUND", "Usuário não encontrado.");
   return user;
 }
 
-export function getUser(id: string) {
-  return toPublicUser(getUserRecord(id));
+export async function getUser(id: string) {
+  return toPublicUser(await getUserRecord(id));
 }
 
-function assertEmailAvailable(email: string) {
-  if (findUserByEmail(email)) {
-    throw new ApiProblem(409, "EMAIL_TAKEN", "Já existe um usuário com este e-mail.", {
-      errors: [{ field: "email", message: "Já existe um usuário com este e-mail." }],
-    });
-  }
+// Nome de cada id, para quem mostra autor ou membro. Id sem usuário fica de fora.
+export async function userNames(ids: Iterable<string>) {
+  const users = await usersStore.findByIds([...new Set(ids)]);
+  return new Map(users.map((user) => [user.id, user.fullName]));
 }
 
 async function insertUser(input: {
@@ -69,42 +67,34 @@ async function insertUser(input: {
   role: RoleCode;
   mustChangePassword: boolean;
 }) {
-  assertEmailAvailable(input.email);
-  const now = new Date();
-  const user: UserRecord = {
-    id: randomUUID(),
-    email: normalizeEmail(input.email),
-    fullName: input.fullName.trim(),
-    passwordHash: await hashPassword(input.password),
-    role: input.role,
-    active: true,
-    mustChangePassword: input.mustChangePassword,
-    sessionVersion: 1,
-    lastLoginAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  store.users.set(user.id, user);
-  return user;
+  const email = normalizeEmail(input.email);
+  if (await usersStore.findByEmail(email)) {
+    throw new ApiProblem(409, "EMAIL_TAKEN", "Já existe um usuário com este e-mail.", {
+      errors: [{ field: "email", message: "Já existe um usuário com este e-mail." }],
+    });
+  }
+  return usersStore.insert({ ...input, email, fullName: input.fullName.trim() });
 }
 
-// Usuários da subida: um admin e um comum, com a mesma senha de SEED_PASSWORD.
-export async function seedUsers(password: string) {
-  await insertUser({
-    email: "admin@local.test",
-    fullName: "Administrador",
-    password,
-    role: "admin",
-    mustChangePassword: false,
-  });
-  await insertUser({
-    email: "user@local.test",
-    fullName: "Usuário Comum",
-    password,
-    role: "user",
-    mustChangePassword: false,
-  });
+// Usuários de desenvolvimento e teste, os mesmos em todos os sistemas. Nunca existem em produção: o
+// start só chama o seed fora dela.
+export const SEED_PASSWORD = "test1234";
+export const SEED_ADMIN_EMAIL = "admin@borgno.local";
+export const SEED_USER_EMAIL = "user@borgno.local";
+
+// Cria só as contas que faltam: com banco, o seed roda em todo start e a conta já existe.
+export async function seedUsers() {
+  const seeds = [
+    { email: SEED_ADMIN_EMAIL, fullName: "Administrador", role: "admin" as const },
+    { email: SEED_USER_EMAIL, fullName: "Usuário Comum", role: "user" as const },
+  ];
+  for (const seed of seeds) {
+    if (await usersStore.findByEmail(seed.email)) continue;
+    await insertUser({ ...seed, password: SEED_PASSWORD, mustChangePassword: false });
+  }
 }
+
+const roleName = (role: RoleCode) => ROLES.find((r) => r.code === role)?.name ?? role;
 
 // --- Gestão (admin) -------------------------------------------------------------------------
 
@@ -117,31 +107,19 @@ export type ListUsersQuery = {
   pageSize: number;
 };
 
-export function listUsers(query: ListUsersQuery) {
-  const search = query.search?.trim().toLowerCase();
-  const filtered = [...store.users.values()]
-    .filter(
-      (user) =>
-        !search || user.fullName.toLowerCase().includes(search) || user.email.includes(search),
-    )
-    .filter((user) => !query.role || user.role === query.role)
-    .filter((user) => query.active === undefined || user.active === query.active);
+// Chaves de `campo:valor` da busca de usuários. `de:` e `ate:` (data de criação) valem em toda lista.
+export const USER_SEARCH_KEYS = ["nome", "email", "cargo", "status"] as const;
 
-  const sorted = sortBy(filtered, query.sort, (user, field) => {
-    switch (field) {
-      case "fullName":
-        return user.fullName.toLowerCase();
-      case "email":
-        return user.email;
-      case "lastLoginAt":
-        return user.lastLoginAt?.getTime() ?? null;
-      default:
-        return user.createdAt.getTime();
-    }
+export async function listUsers(query: ListUsersQuery) {
+  const { search, ...rest } = query;
+  const { data, total } = await usersStore.list({
+    ...parseSearch(search, USER_SEARCH_KEYS),
+    ...rest,
   });
-
-  const page = paginate(sorted, query.page, query.pageSize);
-  return { data: page.data.map(toPublicUser), meta: page.meta };
+  return {
+    data: data.map(toPublicUser),
+    meta: { page: query.page, pageSize: query.pageSize, total },
+  };
 }
 
 // O usuário criado entra com a senha definida pelo admin e troca no primeiro login.
@@ -150,7 +128,7 @@ export async function createUser(
   input: { email: string; fullName: string; role: RoleCode; password: string },
 ) {
   const user = await insertUser({ ...input, mustChangePassword: true });
-  recordAudit({
+  await recordAudit({
     actorId,
     action: "user.created",
     targetType: "user",
@@ -160,15 +138,15 @@ export async function createUser(
   return toPublicUser(user);
 }
 
-export function updateUser(
+export async function updateUser(
   actorId: string,
   id: string,
   patch: { fullName?: string; role?: RoleCode; active?: boolean },
 ) {
-  const user = getUserRecord(id);
+  const before = await getUserRecord(id);
   const losesAdmin =
-    user.role === "admin" &&
-    user.active &&
+    before.role === "admin" &&
+    before.active &&
     ((patch.role !== undefined && patch.role !== "admin") || patch.active === false);
 
   // O admin não tira o próprio acesso: sem essa trava, um clique errado tranca a pessoa para fora.
@@ -181,52 +159,82 @@ export function updateUser(
     );
   }
 
-  if (patch.fullName !== undefined && patch.fullName.trim() !== user.fullName) {
-    const from = user.fullName;
-    user.fullName = patch.fullName.trim();
-    recordAudit({
+  const fullName = patch.fullName?.trim();
+  const nameChanged = fullName !== undefined && fullName !== before.fullName;
+  const roleChanged = patch.role !== undefined && patch.role !== before.role;
+  const activeChanged = patch.active !== undefined && patch.active !== before.active;
+
+  const user = await usersStore.update(id, {
+    ...(nameChanged && { fullName }),
+    ...(roleChanged && { role: patch.role }),
+    ...(activeChanged && { active: patch.active }),
+    // Desativar derruba as sessões: sem isso, reativar devolveria a vida aos cookies antigos.
+    ...(activeChanged && !patch.active && { sessionVersion: before.sessionVersion + 1 }),
+  });
+
+  if (nameChanged) {
+    await recordAudit({
       actorId,
       action: "user.updated",
       targetType: "user",
       targetId: id,
-      data: { from, to: user.fullName },
+      data: { from: before.fullName, to: user.fullName },
     });
   }
-  if (patch.role !== undefined && patch.role !== user.role) {
-    const from = user.role;
-    user.role = patch.role;
-    recordAudit({
+  if (roleChanged) {
+    await recordAudit({
       actorId,
       action: "user.roleChanged",
       targetType: "user",
       targetId: id,
-      data: { from, to: patch.role },
+      data: { from: before.role, to: user.role },
     });
   }
-  if (patch.active !== undefined && patch.active !== user.active) {
-    user.active = patch.active;
-    recordAudit({
+  if (activeChanged) {
+    await recordAudit({
       actorId,
-      action: patch.active ? "user.activated" : "user.deactivated",
+      action: user.active ? "user.activated" : "user.deactivated",
       targetType: "user",
       targetId: id,
     });
   }
 
-  user.updatedAt = new Date();
+  // Exemplo de uso das notificações: a pessoa fica sabendo do que um admin mudou na conta dela. Cada
+  // projeto chama o notifyUser dos próprios eventos.
+  if (id !== actorId && (roleChanged || (activeChanged && user.active))) {
+    const senderName = (await usersStore.findById(actorId))?.fullName;
+    if (user.active && roleChanged) {
+      await notifyUser(id, {
+        title: "Seu cargo mudou",
+        body: `Agora você é ${roleName(user.role)}.`,
+        url: "/profile",
+        senderName,
+      });
+    }
+    if (activeChanged && user.active) {
+      await notifyUser(id, {
+        title: "Sua conta foi reativada",
+        body: "Você voltou a ter acesso.",
+        url: "/",
+        senderName,
+      });
+    }
+  }
+
   return toPublicUser(user);
 }
 
 // Gera uma senha temporária, obriga a troca no próximo login e derruba as sessões abertas do usuário.
 // A senha é devolvida uma única vez: o servidor só guarda o hash.
 export async function resetPassword(actorId: string, id: string) {
-  const user = getUserRecord(id);
+  const user = await getUserRecord(id);
   const temporaryPassword = generateTemporaryPassword();
-  user.passwordHash = await hashPassword(temporaryPassword);
-  user.mustChangePassword = true;
-  user.sessionVersion += 1;
-  user.updatedAt = new Date();
-  recordAudit({ actorId, action: "user.passwordReset", targetType: "user", targetId: id });
+  await usersStore.setPassword(id, temporaryPassword);
+  await usersStore.update(id, {
+    mustChangePassword: true,
+    sessionVersion: user.sessionVersion + 1,
+  });
+  await recordAudit({ actorId, action: "user.passwordReset", targetType: "user", targetId: id });
   return { temporaryPassword };
 }
 
@@ -237,13 +245,14 @@ export function updateOwnProfile(userId: string, input: { fullName: string }) {
 }
 
 // Derruba as outras sessões do usuário. Quem trocou recebe um token novo (o handler reemite o cookie).
+// Devolve o sessionVersion novo.
 export async function changeOwnPassword(
   userId: string,
   input: { currentPassword: string; newPassword: string },
 ) {
-  const user = getUserRecord(userId);
+  const user = await getUserRecord(userId);
 
-  if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
+  if (!(await usersStore.verifyPassword(user, input.currentPassword))) {
     throw new ApiProblem(422, "INVALID_CURRENT_PASSWORD", "A senha atual não confere.", {
       errors: [{ field: "currentPassword", message: "A senha atual não confere." }],
     });
@@ -254,41 +263,35 @@ export async function changeOwnPassword(
     });
   }
 
-  user.passwordHash = await hashPassword(input.newPassword);
-  user.mustChangePassword = false;
-  user.sessionVersion += 1;
-  user.updatedAt = new Date();
-  recordAudit({
+  await usersStore.setPassword(userId, input.newPassword);
+  const updated = await usersStore.update(userId, {
+    mustChangePassword: false,
+    sessionVersion: user.sessionVersion + 1,
+  });
+  await recordAudit({
     actorId: userId,
     action: "user.passwordChanged",
     targetType: "user",
     targetId: userId,
   });
+  return updated.sessionVersion;
 }
 
 // --- Números para o dashboard ------------------------------------------------------------------
 
-export function getUserStats() {
-  const users = [...store.users.values()];
-  const active = users.filter((user) => user.active);
+export async function getUserStats() {
+  const stats = await usersStore.stats();
   return {
-    total: users.length,
-    active: active.length,
-    inactive: users.length - active.length,
-    pendingPasswordChange: active.filter((user) => user.mustChangePassword).length,
-    byRole: (["admin", "user"] as const).map((role) => ({
-      role,
-      count: users.filter((user) => user.role === role).length,
+    total: stats.total,
+    active: stats.active,
+    inactive: stats.total - stats.active,
+    pendingPasswordChange: stats.pendingPasswordChange,
+    byRole: stats.byRole,
+    recentLogins: stats.recentLogins.map((user) => ({
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      lastLoginAt: user.lastLoginAt!.toISOString(),
     })),
-    recentLogins: users
-      .filter((user) => user.lastLoginAt)
-      .sort((a, b) => b.lastLoginAt!.getTime() - a.lastLoginAt!.getTime())
-      .slice(0, 5)
-      .map((user) => ({
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        lastLoginAt: user.lastLoginAt!.toISOString(),
-      })),
   };
 }

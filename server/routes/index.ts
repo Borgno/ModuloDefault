@@ -4,6 +4,13 @@ import me from "./me";
 import sessions from "./sessions";
 import users from "./users";
 import userStats from "./userStats";
+import events from "./events";
+import noticeMute from "./noticeMute";
+import notifications from "./notifications";
+import pushKey from "./pushKey";
+import pushSubscriptions from "./pushSubscriptions";
+import contacts from "./contacts";
+import conversations from "./conversations";
 
 // Módulos montados sob /api/v1, como [path, router].
 export const modules: Array<[string, Router]> = [
@@ -12,4 +19,11 @@ export const modules: Array<[string, Router]> = [
   ["/users", users],
   ["/auditEvents", auditEvents],
   ["/userStats", userStats],
+  ["/notifications", notifications],
+  ["/events", events],
+  ["/pushSubscriptions", pushSubscriptions],
+  ["/pushKey", pushKey],
+  ["/noticeMute", noticeMute],
+  ["/conversations", conversations],
+  ["/contacts", contacts],
 ];

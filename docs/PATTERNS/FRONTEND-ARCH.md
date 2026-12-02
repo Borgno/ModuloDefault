@@ -1,7 +1,7 @@
 ---
 tags: [patterns, frontend, react-router]
 status: current
-updated: 2026-09-21
+updated: 2026-12-02
 related:
   - ./BACKEND-ARCH.md
   - ./API-DESIGN.md
@@ -17,9 +17,13 @@ como fonte e cache de todo dado assíncrono.
 ## Princípios
 
 1. **Colocation primeiro.** O código de uma rota mora junto da rota. Vira global só quando duas ou
-   mais rotas usam.
+   mais rotas usam. Na prática, é uma vertical slice por tela, com o acesso a dados centralizado no
+   `app/lib/api.ts` e os padrões de tela globais.
 2. **Global por domínio, não num balde `shared/`.** O que é compartilhado se organiza por papel
    (`components/patterns/`, `components/widgets/`) ou por domínio. Não existe `components/shared/`.
+   A pasta `shared/` da raiz é outra coisa: código comum a front e back (texto e preferências de
+   notificação), importado pelo front como `~shared/...`, que não importa `app/` nem `server/` (regra
+   do ESLint).
 3. **Zero acesso a dados no frontend.** Todo dado passa por `app/lib/api.ts`. Nada em `app/` importa
    o servidor, o store ou client de banco (regra do ESLint).
 4. **TanStack Query para todo dado assíncrono.** Nunca `useEffect` + `setState` + fetch manual.
@@ -40,12 +44,15 @@ app/
 │       └── _hooks/       # queries e mutations EXCLUSIVAS da rota
 ├── components/
 │   ├── ui/               # primitivos shadcn/Radix (atualizáveis pela CLI)
-│   ├── layout/           # Sidebar, MobileNav, PageHeader, AuthCard, Splash
-│   ├── patterns/         # DataTable, EntityDrawer, FormDialog, useConfirm, FormField, EmptyState
+│   ├── layout/           # Sidebar, MobileNav, PageHeader, ProfileMenu, GlobalSearch, NotificationBell
+│   ├── patterns/         # DataTable, ListToolbar, FilterButton, SearchableSelect, EntityDrawer,
+│   │                     # FormDialog, ConfirmDialog, FormField, EmptyState
 │   └── widgets/          # StatCard, BarList, DistributionCard
-├── config/               # nome do app, navegação da sidebar
-├── hooks/                # hooks transversais (useListParams, useDebouncedValue)
+├── config/               # nome do app, navegação da sidebar, fontes da busca global
+├── hooks/                # hooks transversais (useListParams, useListSearch, useDebouncedValue)
 ├── lib/                  # api.ts, auth.ts, queryClient.ts, theme.ts, format.ts, forms.ts
+│   ├── chat/             # queries do chat usadas fora da tela (contador, stream) e o foco no campo
+│   └── notifier/         # stream de notificações, Web Push, notificação do sistema, som, (N) da aba
 └── types/                # contrato da API repetido no front
 ```
 
@@ -59,10 +66,21 @@ O prefixo `_` marca o que é privado da rota: nada fora de `routes/<rota>/` impo
   usam a mesma chave, então não há busca dupla.
 - **Toda lista é pesquisável.** O `DataTable` exige a prop `search` (sem ela, não compila), e a busca
   vai para a API como `?search=`, com debounce. Busca e filtros ficam dentro do card da tabela.
+- **Busca com `campo:valor`.** O estado da caixa vem do `useListSearch`, que só manda o termo a partir
+  de 3 caracteres. A lista passa em `search.keys` as chaves que o service aceita e, se tiver data, um
+  `periodLabel`. O botão de filtro dentro da caixa insere `chave:` e escreve `de:`/`ate:`; a caixa
+  avisa termo curto e filtro com valor curto, que o servidor descartaria em silêncio. `campo:valor` e
+  o `FilterButton` convivem: os dois viram filtro no servidor, em E.
 - **Filtros num botão só.** A prop `filters` do `DataTable` recebe um `FilterButton` com as `keys`
   da URL que são filtro, e cada filtro vai num `FilterField`. O valor padrão fica fora da URL (o
   `onChange` grava `null` ao voltar ao padrão), então filtro ativo é chave presente: daí saem o
   contador do botão e o "Limpar filtros". Lista que não é tabela usa `ListToolbar` no topo do card.
+- **Busca global.** Ctrl+K abre o `GlobalSearch` (`app/components/layout/`) em qualquer tela
+  autenticada: telas do menu que o cargo vê e registros das fontes de `app/config/search.ts`. Cada
+  fonte tem `roles`, uma dica e uma query que devolve `{ id, title, detail, to }`, chamando a mesma
+  rota da lista com `?search=` (texto livre e `campo:valor`) a partir de 3 caracteres. A chave da
+  query começa pelo domínio (`["users", "globalSearch", termo]`), então a invalidação da lista vale
+  para a busca. O `to` costuma abrir o drawer pela URL (`/users?userId=`).
 - **Estado de lista na URL** (`useListParams`): busca, filtros, ordenação, página e o item aberto no
   drawer. Sobrevive ao reload, dá para mandar o link, e o voltar do navegador desfaz.
 - Mutations em `useMutation`, invalidando as queries afetadas no `onSuccess`.
@@ -160,4 +178,6 @@ Rotas com `clientLoader` só renderizam no navegador.
 - [ ] Lista com busca (prop `search` do `DataTable`) e filtros num `FilterButton`.
 - [ ] Todo select é `SearchableSelect`.
 - [ ] Estado de lista na URL.
-- [ ] Testada nos dois temas e em viewport de celular.
+- [ ] Testada nos dois temas e em viewport de celular (390px), sem rolagem horizontal. Lista com
+      muitas colunas marca as secundárias com `hideOnMobile`, ou passa um `mobileCard` próprio
+      quando o card padrão fica alto.

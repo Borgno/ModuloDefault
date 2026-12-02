@@ -1,7 +1,7 @@
 ---
 tags: [patterns, database, migration, seed]
 status: planned
-updated: 2026-09-21
+updated: 2026-12-02
 related:
   - ./BACKEND-ARCH.md
 ---
@@ -110,7 +110,7 @@ async function main() {
     where: { code: "admin" },
   });
   await prisma.user.update({
-    where: { email: "admin@local.test" },
+    where: { email: "admin@example.com" },
     data: { roles: { connect: { id: admin.id } } },
   });
 }

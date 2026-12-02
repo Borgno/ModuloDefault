@@ -1,12 +1,14 @@
 import { serve } from "@hono/node-server";
-import { env, listenPort } from "./env";
+import { env, listenPort, servesBuild } from "./env";
 import { createApp } from "./app";
+import { closeAllStreams } from "./services/notifications/stream.service";
 import { seedUsers } from "./services/users/users.service";
 
-// Dados em memória: o seed roda em todo start.
-await seedUsers(env.SEED_PASSWORD);
+// Dados em memória: em dev e teste o seed roda em todo start. Em produção não roda, e os usuários de
+// teste não existem lá.
+if (env.NODE_ENV !== "production") await seedUsers();
 
-const app = createApp({ serveClient: env.NODE_ENV === "production", logRequests: true });
+const app = createApp({ serveClient: servesBuild, logRequests: true });
 
 // Códigos ANSI do banner. NO_COLOR desliga as cores (https://no-color.org).
 const semCor = Boolean(process.env.NO_COLOR);
@@ -28,7 +30,7 @@ function banner(port: number) {
   const prontoEm = Math.round(process.uptime() * 1000);
 
   console.log(`\n  ${green}${bold}HONO${reset}  ${dim}ready in ${prontoEm} ms${reset}\n`);
-  if (env.NODE_ENV === "production") {
+  if (servesBuild) {
     console.log(linha("Local", `http://localhost:${port}/`));
   } else {
     console.log(linha("API", `http://localhost:${port}/api/v1`));
@@ -42,4 +44,5 @@ const server = serve({ fetch: app.fetch, port: listenPort }, (info) => banner(in
 // O Docker manda SIGTERM ao parar o container: fecha as conexões antes de sair.
 process.on("SIGTERM", () => {
   server.close(() => process.exit(0));
+  closeAllStreams();
 });

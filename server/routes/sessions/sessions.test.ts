@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { store } from "../../lib/memoryStore";
 import { findUserByEmail } from "../../services/users/users.service";
+import { usersStore } from "../../services/users/users.store";
 import { ADMIN_EMAIL, jsonRequest, SEED_PASSWORD, setupApp } from "../../test/helpers";
 
 let app: Awaited<ReturnType<typeof setupApp>>;
@@ -25,7 +26,7 @@ describe("POST /api/v1/sessions", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toMatchObject({ email: ADMIN_EMAIL, role: "admin" });
     expect(body).not.toHaveProperty("passwordHash");
-    expect(findUserByEmail(ADMIN_EMAIL)?.lastLoginAt).toBeInstanceOf(Date);
+    expect((await findUserByEmail(ADMIN_EMAIL))?.lastLoginAt).toBeInstanceOf(Date);
   });
 
   it("entra só com o nome antes do @", async () => {
@@ -35,20 +36,20 @@ describe("POST /api/v1/sessions", () => {
   });
 
   it("aceita e-mail com maiúsculas e espaços", async () => {
-    const res = await login("  Admin@Local.Test ", SEED_PASSWORD);
+    const res = await login("  Admin@Borgno.Local ", SEED_PASSWORD);
     expect(res.status).toBe(201);
   });
 
   it("responde igual para senha errada e para e-mail inexistente", async () => {
     const wrongPassword = await login(ADMIN_EMAIL, "senha-errada");
-    const unknownEmail = await login("ninguem@local.test", "senha-errada");
+    const unknownEmail = await login("ninguem@borgno.local", "senha-errada");
     expect(wrongPassword.status).toBe(401);
     expect(unknownEmail.status).toBe(401);
     expect(await wrongPassword.json()).toEqual(await unknownEmail.json());
   });
 
   it("responde 403 para usuário desativado que acerta a senha", async () => {
-    findUserByEmail(ADMIN_EMAIL)!.active = false;
+    await usersStore.update((await findUserByEmail(ADMIN_EMAIL))!.id, { active: false });
     const res = await login(ADMIN_EMAIL, SEED_PASSWORD);
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "USER_INACTIVE" });

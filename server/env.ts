@@ -16,9 +16,16 @@ const schema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3001),
   // Chave do HMAC que assina o cookie de sessão. Trocar invalida todas as sessões abertas.
   SESSION_SECRET: z.string().min(32, "use ao menos 32 caracteres"),
-  // Senha dos usuários semeados na subida (admin e usuário comum). Os dados ficam em memória nesta
-  // etapa, então o seed roda em todo start.
-  SEED_PASSWORD: z.string().min(8, "use ao menos 8 caracteres"),
+  // Par VAPID do Web Push, próprio de cada deploy: bunx web-push generate-vapid-keys. Trocar invalida
+  // as inscrições (os navegadores se inscrevem de novo ao abrir o app). Obrigatório em produção; em dev
+  // e teste, sem ele, um par é gerado a cada start.
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  // Contato de quem envia, exigido pelo serviço de push: mailto: ou a URL https:// do sistema.
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(mailto:|https:\/\/)/, "use mailto: ou https://")
+    .default("mailto:notificacoes@localhost"),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -30,5 +37,14 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
-// Em produção há um processo só (SPA e API na mesma porta); em dev o Hono fica atrás do Vite.
-export const listenPort = env.NODE_ENV === "production" ? env.PORT : env.API_PORT;
+if (env.NODE_ENV === "production" && !(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)) {
+  console.error(
+    "Variáveis de ambiente inválidas:\n✖ VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY são obrigatórias em produção",
+  );
+  process.exit(1);
+}
+
+// Fora do dev há um processo só, servindo o build (SPA e API na mesma porta): em produção e no e2e,
+// que roda o build com NODE_ENV=test para ter os usuários do seed. Em dev o Hono fica atrás do Vite.
+export const servesBuild = env.NODE_ENV !== "development";
+export const listenPort = servesBuild ? env.PORT : env.API_PORT;
