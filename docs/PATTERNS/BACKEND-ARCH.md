@@ -1,7 +1,7 @@
 ---
 tags: [patterns, backend, architecture]
 status: current
-updated: 2026-09-21
+updated: 2026-12-02
 related:
   - ./API-DESIGN.md
   - ./FRONTEND-ARCH.md
@@ -12,8 +12,8 @@ related:
 O negócio fica no centro e o Hono é só a casca externa. Este doc define a organização do `server/`
 e responde uma pergunta concreta: **onde mora o acesso aos dados?**
 
-Resposta curta: **só na camada de services.** Rotas, handlers e middleware nunca importam o store
-nem o client do banco.
+Resposta curta: **só nos `*.store.ts` da camada de services.** Rotas, handlers, middleware e os
+próprios services nunca importam o store em memória nem o client do banco.
 
 ## As três arquiteturas que convergem
 
@@ -31,10 +31,15 @@ extração não exige caçar lógica espalhada pelo resto do servidor.
 | Negócio        | `services/`             | Regra de negócio, agregação e **todo o acesso a dados**.              | `lib/`, `integrations/`, outros `services/`                                         |
 | Infraestrutura | `lib/`, `integrations/` | Store de dados, erros, cookie, SDKs externos. Sem regra de negócio.   | bibliotecas externas                                                                |
 
-### 3. Feature-Driven
+### 3. Package by Feature
 
 Arquivos agrupados por funcionalidade, não por tipo técnico. Tudo de usuários vive em
 `routes/users/` e `services/users/`. Arquivos que mudam juntos ficam juntos (Code Locality).
+
+É um meio-termo: a divisão é primeiro por camada e depois por domínio. Não é vertical slice (rota,
+regra e dados de cada caso de uso numa fatia só), porque as camadas sustentam a Regra de Ouro, a troca
+do store por projeto e os services que se chamam entre domínios (`updateUser` grava audit e chama
+`notifyUser`).
 
 ## A Regra de Ouro
 
@@ -55,16 +60,15 @@ Corolários:
 
 Cada domínio de `services/` tem três arquivos:
 
-| Arquivo                | O que tem                                                        | De quem               |
-| :--------------------- | :--------------------------------------------------------------- | :-------------------- |
-| `<domínio>.model.ts`   | Tipos dos registros e a interface do store (o contrato)          | Default, atualiza     |
-| `<domínio>.service.ts` | Regra de negócio. Fala com o store só pela interface             | Default, atualiza     |
-| `<domínio>.store.ts`   | Acesso a dados. No Default, em memória; no projeto, o banco dele | projeto (`doProjeto`) |
+| Arquivo                | O que tem                                                        |
+| :--------------------- | :--------------------------------------------------------------- |
+| `<domínio>.model.ts`   | Tipos dos registros e a interface do store (o contrato)          |
+| `<domínio>.service.ts` | Regra de negócio. Fala com o store só pela interface             |
+| `<domínio>.store.ts`   | Acesso a dados. No Default, em memória; no projeto, o banco dele |
 
 O Default não tem banco: o store dele guarda em memória para o template rodar sem nada instalado. O
 projeto com banco reescreve só os `*.store.ts`, mantendo a interface do model, e apaga o
-`memoryStore.ts`. Como os stores são `doProjeto` no `modulos.json`, a atualização do Default não mexe
-neles e a regra dos services continua chegando sem conflito.
+`memoryStore.ts`. A regra dos services não muda com o banco.
 
 - Todo método do store é `async`, mesmo em memória: o banco é, e o service já nasce com `await`.
 - O store devolve cópia do registro. O service nunca altera um registro para gravar: ele chama
@@ -183,8 +187,8 @@ import { getClient } from "../../services/clients/clients.service";
 import type { HonoEnv } from "../../types";
 import type { getClientRoute } from "./clients.routes";
 
-export const getClientHandler: RouteHandler<typeof getClientRoute, HonoEnv> = (c) => {
-  return c.json(getClient(c.req.valid("param").id), 200);
+export const getClientHandler: RouteHandler<typeof getClientRoute, HonoEnv> = async (c) => {
+  return c.json(await getClient(c.req.valid("param").id), 200);
 };
 ```
 
@@ -210,7 +214,7 @@ O `404` sai do service como `ApiProblem` e vira Problem Details no error handler
 
 | Situação                                | Vai para                                                      |
 | :-------------------------------------- | :------------------------------------------------------------ |
-| Leitura ou escrita de dados             | `services/<dominio>/`                                         |
+| Leitura ou escrita de dados             | `services/<dominio>/<dominio>.store.ts`                       |
 | Cálculo, agregação, regra de negócio    | `services/<dominio>/`                                         |
 | Erro de negócio (conflito, inexistente) | `throw new ApiProblem(status, "CODE", "mensagem")` no service |
 | Definição de rota                       | `routes/<dominio>/<dominio>.routes.ts`                        |
@@ -222,14 +226,16 @@ O `404` sai do service como `ApiProblem` e vira Problem Details no error handler
 
 ## Como a Regra de Ouro é garantida
 
-`no-restricted-imports` no `eslint.config.js`, rodando no CI: importar o store (ou o client do banco)
-em `server/routes/` ou `server/middleware/` quebra o lint com `ARCHITECTURE_VIOLATION`. Arquivos de
-teste ficam de fora, porque leem o store para conferir o efeito de uma requisição.
+`no-restricted-imports` no `eslint.config.js`, rodando no CI: importar o `memoryStore` (ou o client do
+banco) em qualquer arquivo de `server/` que não seja um `*.store.ts` quebra o lint com
+`ARCHITECTURE_VIOLATION`. Isso vale para rotas, middleware e os próprios services. Arquivos de teste
+ficam de fora, porque leem o store para conferir o efeito de uma requisição.
 
 ## Checklist por domínio
 
-- [ ] Nenhum import do store ou do client do banco em `routes/` ou `middleware/`.
-- [ ] Toda leitura e escrita de dados vive em `services/<dominio>/`.
+- [ ] Nenhum import do `memoryStore` ou do client do banco fora dos `*.store.ts`.
+- [ ] Toda leitura e escrita de dados vive em `services/<dominio>/<dominio>.store.ts`, e o service
+      fala com o store pela interface do `<dominio>.model.ts`.
 - [ ] Handlers chamam services e só mapeiam o resultado para o contrato. Sem `try/catch`.
 - [ ] Services não recebem `c`; recebem argumentos puros e lançam `ApiProblem`.
 - [ ] Erros declarados com `problemResponses`, incluindo o `401`/`403` dos middlewares.

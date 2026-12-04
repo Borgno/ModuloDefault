@@ -14,9 +14,6 @@ perfil e dashboard como domínio de referência: ao criar algo novo, copie o for
 - `docs/PATTERNS/API-DESIGN.md`: desenho da API e a matriz de rotas.
 - `docs/PATTERNS/FRONTEND-ARCH.md`: colocation, dados, sessão, formulários.
 - `docs/DESIGN-SYSTEM.md`: tokens, tipografia, componentes.
-- `docs/MODULOS.md`: core e módulos opcionais (`notificacoes`, `chat`), o `modulos.json` e os
-  marcadores `@modulo:<nome>` nos arquivos do core. Mexeu num ponto de ligação de módulo: marque o
-  trecho e gere um projeto sem o módulo para rodar os gates.
 - Skills em `.agents/skills/` (`.claude/skills` aponta para lá): `backend-domain` para endpoint ou
   recurso novo, `new-screen` para tela nova, `react-router` para dúvida do framework.
 
@@ -35,7 +32,6 @@ bun run format:check  # prettier --check (roda no CI)
 bun run test          # vitest em watch
 bun run test:run      # vitest uma vez (roda no CI)
 bun run test:e2e      # playwright contra o build de produção, porta 4173 (roda no CI)
-bun run modulos       # cria projeto com os módulos escolhidos e atualiza por módulo (docs/MODULOS.md)
 ```
 
 Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`, `typecheck`,
@@ -70,7 +66,7 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 
 - Sem banco: `server/lib/memoryStore.ts` guarda os dados em memória, e o start recria os usuários do
   seed fora de produção. Cada domínio de `server/services/` tem `*.model.ts` (registros e interface do
-  store), `*.service.ts` (regra) e `*.store.ts` (acesso a dados, `doProjeto`). Só os `*.store.ts`
+  store), `*.service.ts` (regra) e `*.store.ts` (acesso a dados). Só os `*.store.ts`
   importam o `memoryStore`; o projeto com banco reescreve só eles (ver
   `docs/PATTERNS/BACKEND-ARCH.md`).
 - Sessão: cookie `session` HttpOnly com `{ sub, sid, ver, exp }` assinado por HMAC (`SESSION_SECRET`). O
@@ -93,7 +89,8 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
   (`server/services/notifications/notifications.service.ts`). O exemplo do template está no
   `updateUser`: cargo mudado e conta reativada por um admin. `senderName` é o que a notificação mostra
   com a prévia desligada; `important` avisa mesmo com os avisos silenciados.
-- O aviso fica no store (tela `/notifications`, contador na sidebar e `(N)` na aba) e chega por dois
+- O aviso fica no store (painel do sininho no `PageHeader`, com o número de não lidas, e `(N)` na aba)
+  e chega por dois
   caminhos: as abas abertas pelo stream SSE de `GET /events`, e os navegadores sem o app
   aberto por Web Push (`public/sw.js`). O par VAPID vem do `.env` (`VAPID_PUBLIC_KEY`,
   `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), obrigatório em produção; em dev, sem ele, um par é gerado a
@@ -201,8 +198,9 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 ## Regras de arquitetura (garantidas pelo ESLint)
 
 - `app/` nunca importa nada de `server/`. O frontend fala com o backend só por `app/lib/api.ts`.
-- Acesso a dados só em `server/services/`. `server/routes/` e `server/middleware/` não importam o
-  store nem client de banco.
+- Acesso a dados só nos `*.store.ts` de `server/services/`. Nenhum outro arquivo do servidor (rotas,
+  middleware, os próprios services) importa o `memoryStore` nem client de banco.
+- `shared/` não importa `app/` nem `server/`.
 
 Uma violação aparece no lint como `ARCHITECTURE_VIOLATION`. Não contorne com `eslint-disable`: mova o
 código para a camada certa.

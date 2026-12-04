@@ -7,11 +7,7 @@ export type { AuditAction };
 type AuditInput = {
   actorId: string | null;
   action: AuditAction;
-  targetType:
-    // @modulo:formularios
-    | "formulario"
-    // @modulo:fim
-    | "user";
+  targetType: "formulario" | "user";
   targetId: string;
   data?: Record<string, unknown>;
 };

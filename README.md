@@ -100,7 +100,8 @@ docs/                 # patterns e design system
 `dependencies` tem só o que o servidor importa em runtime, porque a imagem instala só elas. A exceção
 é o `isbot`: o React Router exige o pacote ali quando não há `app/entry.server.tsx`.
 
-A arquitetura em uma frase de cada lado: no servidor, **só `services/` acessa dados**; no front, **só
+A arquitetura em uma frase de cada lado: no servidor, **só os `*.store.ts` de `services/` acessam
+dados**; no front, **só
 `app/lib/api.ts` fala com o servidor**. O ESLint barra as duas violações com `ARCHITECTURE_VIOLATION`.
 
 ## Documentação
@@ -109,7 +110,6 @@ A arquitetura em uma frase de cada lado: no servidor, **só `services/` acessa d
 - [docs/PATTERNS/API-DESIGN.md](docs/PATTERNS/API-DESIGN.md): regras da API e matriz de rotas
 - [docs/PATTERNS/FRONTEND-ARCH.md](docs/PATTERNS/FRONTEND-ARCH.md): colocation, dados, sessão, formulários
 - [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): tokens, tipografia, componentes
-- [docs/MODULOS.md](docs/MODULOS.md): criar projeto com os módulos escolhidos e atualizar por módulo
 - `CLAUDE.md` (e o symlink `AGENTS.md`): guia para agentes de código
 - `.agents/skills/`: `backend-domain`, `new-screen` e a skill oficial `react-router`
 
@@ -123,20 +123,20 @@ Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em 
 
 ## Criar um projeto a partir do template
 
-1. Do Default, escolha os módulos e gere o projeto:
-   `bun run modulos novo ../MeuProjeto --com chat --nome meu-projeto`. Sem `--com`, vem só o core.
-   Notificações, chat e formulários são opcionais (guia em [docs/MODULOS.md](docs/MODULOS.md)).
-2. Troque o nome em `app/config/app.ts` e no título do contrato em `server/app.ts`.
-3. O `.env` de dev já sai pronto (admin@borgno.local, senha test1234). Em staging e produção, gere um
+1. "Use this template" no GitHub, ou copie o repositório.
+2. Troque o nome em `package.json`, `app/config/app.ts` e no título do contrato em `server/app.ts`.
+3. Copie o `.env.example` para `.env` e gere o `SESSION_SECRET`. Em dev entram os usuários de teste
+   (`admin@borgno.local` e `user@borgno.local`, senha `test1234`). Em staging e produção, gere um
    `SESSION_SECRET` novo por ambiente.
 4. Crie o secret `RELEASE_PLEASE_TOKEN` no repositório, para o PR de release rodar o CI.
-5. Para trazer correções do Default depois: `bun run modulos atualizar ../MeuProjeto [módulo]`, que
-   mostra o que muda antes de gravar.
+5. Apague ou adapte o que o projeto não usa: notificações, chat e formulários são opcionais. O domínio de usuários
+   e a sessão ficam, porque o resto depende deles. O projeto com banco reescreve os `*.store.ts` (ver
+   [docs/PATTERNS/BACKEND-ARCH.md](docs/PATTERNS/BACKEND-ARCH.md)).
 
 ## Notificações e conversas
 
-Qualquer módulo avisa um usuário com `notifyUser(userId, { title, body, url })`. O aviso aparece na
-tela Notificações e no contador da sidebar, põe `(N)` no título e no ícone da aba, e vira notificação
+Qualquer módulo avisa um usuário com `notifyUser(userId, { title, body, url })`. O aviso aparece no
+sininho de cada tela, com o número de não lidas, põe `(N)` no título e no ícone da aba, e vira notificação
 do sistema: pela página aberta (só com a janela sem foco) ou por Web Push com o app fechado. O par
 VAPID do push vem do `.env` (`bunx web-push generate-vapid-keys`), obrigatório em produção. Avisos podem ser arquivados e silenciados por 8
 horas, 1 semana ou sempre.

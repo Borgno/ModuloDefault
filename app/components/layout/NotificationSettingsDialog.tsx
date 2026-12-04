@@ -28,10 +28,8 @@ import {
 } from "~/types/notification";
 
 const KINDS: { kind: NotificationKind; title: string; description: string }[] = [
-  // @modulo:chat
   { kind: "messages", title: "Mensagens", description: "Conversas de duas pessoas" },
   { kind: "groups", title: "Grupos", description: "Conversas em grupo" },
-  // @modulo:fim
   { kind: "notices", title: "Avisos", description: "Avisos do sistema, na tela Notificações" },
 ];
 

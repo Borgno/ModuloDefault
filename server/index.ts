@@ -1,9 +1,7 @@
 import { serve } from "@hono/node-server";
 import { env, listenPort, servesBuild } from "./env";
 import { createApp } from "./app";
-// @modulo:notificacoes
 import { closeAllStreams } from "./services/notifications/stream.service";
-// @modulo:fim
 import { seedUsers } from "./services/users/users.service";
 
 // Dados em memória: em dev e teste o seed roda em todo start. Em produção não roda, e os usuários de
@@ -46,7 +44,5 @@ const server = serve({ fetch: app.fetch, port: listenPort }, (info) => banner(in
 // O Docker manda SIGTERM ao parar o container: fecha as conexões antes de sair.
 process.on("SIGTERM", () => {
   server.close(() => process.exit(0));
-  // @modulo:notificacoes
   closeAllStreams();
-  // @modulo:fim
 });

@@ -5,8 +5,9 @@ exemplos que seguem o código deste repositório.
 
 ## Ordem de leitura
 
-1. [BACKEND-ARCH.md](./BACKEND-ARCH.md): `server/` em camadas por domínio. A Regra de Ouro (só
-   `services/` acessa dados) e o módulo em quatro arquivos com Hono + `@hono/zod-openapi`.
+1. [BACKEND-ARCH.md](./BACKEND-ARCH.md): `server/` em camadas por domínio. A Regra de Ouro (só os
+   `*.store.ts` de `services/` acessam dados) e o módulo em quatro arquivos com Hono +
+   `@hono/zod-openapi`.
 2. [API-DESIGN.md](./API-DESIGN.md): versionamento, recursos, camelCase, status, Problem Details e a
    matriz de rotas. Checado pelo Spectral no CI.
 3. [FRONTEND-ARCH.md](./FRONTEND-ARCH.md): `app/` por colocation, TanStack Query, sessão e guard,
@@ -15,6 +16,16 @@ exemplos que seguem o código deste repositório.
    entrar.
 
 O design system (tokens, tipografia, componentes) fica em [../DESIGN-SYSTEM.md](../DESIGN-SYSTEM.md).
+
+## Organização por funcionalidade
+
+Os dois lados seguem o mesmo princípio: o código fica agrupado pela funcionalidade, e o que muda junto
+mora junto. Cada lado para num ponto diferente:
+
+- **Backend:** package by feature dentro das camadas. A divisão é primeiro por camada (`routes/`,
+  `services/`) e depois por domínio, porque as camadas sustentam a Regra de Ouro.
+- **Frontend:** colocation por tela. Cada rota tem a própria pasta com componentes e queries, o que na
+  prática é uma vertical slice por tela, com o acesso a dados centralizado no `app/lib/api.ts`.
 
 ## Como escrever um pattern novo
 

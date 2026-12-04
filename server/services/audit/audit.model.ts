@@ -1,11 +1,9 @@
 // Contrato entre o audit.service (regra) e o audit.store (acesso a dados, de cada projeto).
 
 export type AuditAction =
-  // @modulo:formularios
   | "formulario.created"
   | "formulario.updated"
   | "formulario.deleted"
-  // @modulo:fim
   | "user.created"
   | "user.updated"
   | "user.roleChanged"

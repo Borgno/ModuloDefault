@@ -1,5 +1,5 @@
-/* Texto do RichTextEditor e do RichTextView. Fica aqui, e não no app.css, para sair junto com o
-   módulo de formulários. */
+/* Texto do RichTextEditor e do RichTextView. Fica aqui, e não no app.css, junto dos componentes
+   que usam: o projeto que apaga os formulários leva o CSS junto. */
 @layer components {
   .tiptap p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);

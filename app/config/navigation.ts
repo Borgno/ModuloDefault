@@ -1,10 +1,5 @@
-import { LayoutDashboard, Users, type LucideIcon } from "lucide-react";
-// @modulo:chat
+import { FileText, LayoutDashboard, Users, type LucideIcon } from "lucide-react";
 import { MessageCircle } from "lucide-react";
-// @modulo:fim
-// @modulo:formularios
-import { FileText } from "lucide-react";
-// @modulo:fim
 import type { Role } from "~/types/user";
 
 export type NavItem = {
@@ -27,12 +22,8 @@ export const NAVIGATION: NavSection[] = [
     title: "Principal",
     items: [
       { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-      // @modulo:chat
       { to: "/chat", label: "Conversas", icon: MessageCircle, counter: "unreadConversations" },
-      // @modulo:fim
-      // @modulo:formularios
       { to: "/formularios", label: "Formulários", icon: FileText },
-      // @modulo:fim
     ],
   },
   {
