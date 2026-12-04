@@ -61,6 +61,7 @@ export function createApp({
       { name: "Audit", description: "Histórico de ações (admin)" },
       { name: "Notifications", description: "Notificações do usuário, stream e Web Push" },
       { name: "Chat", description: "Conversas entre os usuários, de duas pessoas ou em grupo" },
+      { name: "Formularios", description: "Criador de formulários: título, descrição e perguntas" },
     ],
   });
   v1.get("/docs", swaggerUI({ url: `${API_V1}/openapi.json` }));

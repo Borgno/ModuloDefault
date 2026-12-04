@@ -14,6 +14,7 @@ import type {
   MemberStateRecord,
   MessageRecord,
 } from "../services/chat/chat.model";
+import type { FormularioRecord } from "../services/formularios/formularios.model";
 
 // O hash da senha fica só aqui: o service confere e troca pelo store.
 export type StoredUser = UserRecord & { passwordHash: string };
@@ -34,6 +35,7 @@ export const store = {
   messages: new Map<string, MessageRecord[]>(),
   // Por `${conversationId}:${userId}`.
   memberStates: new Map<string, MemberStateRecord>(),
+  formularios: new Map<string, FormularioRecord>(),
 };
 
 export function resetStore() {
@@ -46,4 +48,5 @@ export function resetStore() {
   store.conversations.clear();
   store.messages.clear();
   store.memberStates.clear();
+  store.formularios.clear();
 }
