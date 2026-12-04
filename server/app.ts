@@ -65,6 +65,9 @@ export function createApp({
       // @modulo:chat
       { name: "Chat", description: "Conversas entre os usuários, de duas pessoas ou em grupo" },
       // @modulo:fim
+      // @modulo:formularios
+      { name: "Formularios", description: "Criador de formulários: título, descrição e perguntas" },
+      // @modulo:fim
     ],
   });
   v1.get("/docs", swaggerUI({ url: `${API_V1}/openapi.json` }));

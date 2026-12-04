@@ -1,0 +1,21 @@
+/* Texto do RichTextEditor e do RichTextView. Fica aqui, e não no app.css, para sair junto com o
+   módulo de formulários. */
+@layer components {
+  .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--dim);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .tiptap p + p {
+    margin-top: 0.25rem;
+  }
+
+  .tiptap a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}

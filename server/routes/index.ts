@@ -15,6 +15,9 @@ import pushSubscriptions from "./pushSubscriptions";
 import contacts from "./contacts";
 import conversations from "./conversations";
 // @modulo:fim
+// @modulo:formularios
+import formularios from "./formularios";
+// @modulo:fim
 
 // Módulos montados sob /api/v1, como [path, router].
 export const modules: Array<[string, Router]> = [
@@ -33,5 +36,8 @@ export const modules: Array<[string, Router]> = [
   // @modulo:chat
   ["/conversations", conversations],
   ["/contacts", contacts],
+  // @modulo:fim
+  // @modulo:formularios
+  ["/formularios", formularios],
   // @modulo:fim
 ];

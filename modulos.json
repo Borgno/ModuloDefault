@@ -40,6 +40,26 @@
         "server/services/chat/",
         "e2e/chat.spec.ts"
       ]
+    },
+    "formularios": {
+      "descricao": "Criador de formulários com perguntas condicionais, pré-visualização e o componente que mostra o formulário para responder",
+      "requer": [],
+      "dependencias": [
+        "@hello-pangea/dnd",
+        "@tiptap/extension-placeholder",
+        "@tiptap/pm",
+        "@tiptap/react",
+        "@tiptap/starter-kit"
+      ],
+      "arquivos": [
+        "app/routes/formularios/",
+        "app/components/formulario/",
+        "app/lib/formulario/",
+        "app/types/formulario.ts",
+        "server/routes/formularios/",
+        "server/services/formularios/",
+        "e2e/formularios.spec.ts"
+      ]
     }
   },
   "soNoDefault": ["modulos.json", "server/scripts/modulos.ts", "server/scripts/modulos/"],
@@ -52,6 +72,7 @@
     "server/services/users/users.store.ts",
     "server/services/audit/audit.store.ts",
     "server/services/notifications/notifications.store.ts",
-    "server/services/chat/chat.store.ts"
+    "server/services/chat/chat.store.ts",
+    "server/services/formularios/formularios.store.ts"
   ]
 }

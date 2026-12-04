@@ -1,7 +1,7 @@
 ---
 tags: [modulos, template]
 status: current
-updated: 2026-11-17
+updated: 2026-12-04
 related:
   - ../README.md
 ---
@@ -19,6 +19,7 @@ módulo por vez, sem copiar o programa inteiro de novo. Quem faz as duas coisas 
 | `core`         | login, sessão, usuários com audit, perfil, dashboard, layout, design system | sempre vem     |
 | `notificacoes` | sininho com avisos, stream SSE, Web Push, som, configurações por tipo       |                |
 | `chat`         | conversas de duas pessoas e em grupo, menção, resposta, reação              | `notificacoes` |
+| `formularios`  | criador de formulários com perguntas condicionais e pré-visualização        |                |
 
 O catálogo é o `modulos.json`: cada módulo lista os arquivos e as pastas dele (caminho terminado em
 `/`), o que ele requer e as dependências do `package.json` que só ele usa. Arquivo fora do catálogo é

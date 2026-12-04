@@ -125,7 +125,7 @@ Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em 
 
 1. Do Default, escolha os módulos e gere o projeto:
    `bun run modulos novo ../MeuProjeto --com chat --nome meu-projeto`. Sem `--com`, vem só o core.
-   Notificações e chat são opcionais (guia em [docs/MODULOS.md](docs/MODULOS.md)).
+   Notificações, chat e formulários são opcionais (guia em [docs/MODULOS.md](docs/MODULOS.md)).
 2. Troque o nome em `app/config/app.ts` e no título do contrato em `server/app.ts`.
 3. O `.env` de dev já sai pronto (admin@borgno.local, senha test1234). Em staging e produção, gere um
    `SESSION_SECRET` novo por ambiente.

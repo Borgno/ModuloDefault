@@ -11,6 +11,11 @@ export default [
     // @modulo:chat
     route("chat", "routes/chat/route.tsx"),
     // @modulo:fim
+    // @modulo:formularios
+    route("formularios", "routes/formularios/route.tsx"),
+    route("formularios/novo", "routes/formularios/editor.tsx", { id: "formularios-novo" }),
+    route("formularios/:id", "routes/formularios/editor.tsx"),
+    // @modulo:fim
     route("profile", "routes/profile.tsx"),
     route("*", "routes/not-found.tsx"),
   ]),
