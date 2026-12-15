@@ -1,18 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Loader2, Lock } from "lucide-react";
-import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { AuthAlert, AuthCard, AuthField, authInputClass } from "~/components/layout/AuthCard";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { PasswordInput } from "~/components/patterns/PasswordInput";
 import { APP_NAME } from "~/config/app";
 import { api, ApiError } from "~/lib/api";
 import { meQuery, requireSessionUser } from "~/lib/auth";
+import { cn } from "~/lib/utils";
 import type { Route } from "./+types/change-password";
 
 export const meta: Route.MetaFunction = () => [{ title: `Trocar senha | ${APP_NAME}` }];
 
-// Tela da troca obrigatória (depois de um reset). A troca voluntária fica no perfil.
+// Tela da troca obrigatória (conta criada ou resetada com troca exigida). A troca voluntária fica no
+// perfil. As senhas abrem visíveis, por isso a nova não pede confirmação.
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const user = await requireSessionUser(request);
   if (!user.mustChangePassword) throw redirect("/");
@@ -22,7 +23,6 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 export default function ChangePassword() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [mismatch, setMismatch] = useState(false);
 
   const mutation = useMutation({
     mutationFn: (input: { currentPassword: string; newPassword: string }) =>
@@ -39,17 +39,16 @@ export default function ChangePassword() {
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const newPassword = String(form.get("newPassword"));
-    const isMismatch = newPassword !== String(form.get("confirmPassword"));
-    setMismatch(isMismatch);
-    if (isMismatch) return;
-    mutation.mutate({ currentPassword: String(form.get("currentPassword")), newPassword });
+    mutation.mutate({
+      currentPassword: String(form.get("currentPassword")),
+      newPassword: String(form.get("newPassword")),
+    });
   }
 
   const error = mutation.error instanceof ApiError ? mutation.error : null;
 
   return (
-    <AuthCard subtitle="Sua senha foi redefinida. Escolha uma nova para continuar.">
+    <AuthCard subtitle="Escolha uma nova senha para continuar.">
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <AuthField
           id="currentPassword"
@@ -57,13 +56,13 @@ export default function ChangePassword() {
           icon={Lock}
           error={error?.fieldError("currentPassword")}
         >
-          <Input
+          <PasswordInput
             id="currentPassword"
             name="currentPassword"
-            type="password"
             autoComplete="current-password"
+            defaultVisible
             aria-invalid={!!error?.fieldError("currentPassword")}
-            className={authInputClass}
+            className={cn(authInputClass, "pr-14")}
           />
         </AuthField>
 
@@ -73,29 +72,13 @@ export default function ChangePassword() {
           icon={KeyRound}
           error={error?.fieldError("newPassword")}
         >
-          <Input
+          <PasswordInput
             id="newPassword"
             name="newPassword"
-            type="password"
             autoComplete="new-password"
+            defaultVisible
             aria-invalid={!!error?.fieldError("newPassword")}
-            className={authInputClass}
-          />
-        </AuthField>
-
-        <AuthField
-          id="confirmPassword"
-          label="Confirme a nova senha"
-          icon={KeyRound}
-          error={mismatch ? "As senhas não conferem." : undefined}
-        >
-          <Input
-            id="confirmPassword"
-            name="confirmPassword"
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={mismatch}
-            className={authInputClass}
+            className={cn(authInputClass, "pr-14")}
           />
         </AuthField>
 

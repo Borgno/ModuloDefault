@@ -3,6 +3,7 @@
 export type AuditAction =
   | "user.created"
   | "user.updated"
+  | "user.emailChanged"
   | "user.roleChanged"
   | "user.deactivated"
   | "user.activated"

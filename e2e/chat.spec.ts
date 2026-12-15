@@ -276,6 +276,7 @@ test("configurações separadas: grupos desligados não avisam, mensagens sim", 
   const { page } = person;
   await openProfileMenu(page);
   await page.getByRole("menuitem", { name: "Notificações" }).click();
+  await page.getByRole("button", { name: /^Grupos/ }).click();
   await page.getByRole("switch", { name: "Mostrar notificações de grupos" }).click();
   await page.keyboard.press("Escape");
   await page.goto("/");

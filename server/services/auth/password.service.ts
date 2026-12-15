@@ -21,9 +21,3 @@ export function getDummyHash() {
   dummyHash ??= hashPassword(randomBytes(16).toString("hex"));
   return dummyHash;
 }
-
-// Senha temporária do reset: 12 caracteres sem os que se confundem (0/O, 1/l/I).
-const ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export function generateTemporaryPassword() {
-  return Array.from(randomBytes(12), (byte) => ALPHABET[byte % ALPHABET.length]).join("");
-}

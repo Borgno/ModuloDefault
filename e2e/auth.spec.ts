@@ -73,6 +73,6 @@ test("entra digitando só o nome, sem o domínio do e-mail", async ({ page }) =>
   await page.getByLabel("Senha", { exact: true }).fill("inicial-123");
   await page.getByRole("button", { name: "Entrar" }).click();
 
-  // Usuário criado pelo admin entra obrigado a trocar a senha: chegar aqui prova o login.
-  await expect(page).toHaveURL("/change-password");
+  // Senha definitiva: o login cai direto no dashboard.
+  await expect(page).toHaveURL("/");
 });

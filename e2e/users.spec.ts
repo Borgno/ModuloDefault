@@ -27,6 +27,27 @@ test("admin cria usuário e o e-mail repetido aparece no campo", async ({ page }
   await expect(dialog.getByText("Já existe um usuário com este e-mail.")).toBeVisible();
 });
 
+test("senha gerada no padrão e definitiva: a pessoa entra direto no app", async ({ page }) => {
+  await loginAsAdmin(page);
+  const email = uniqueEmail("jose");
+  await page.goto("/users");
+  await page.getByRole("button", { name: "Novo usuário" }).click();
+  const dialog = page.getByRole("dialog", { name: "Novo usuário" });
+  await dialog.getByLabel("Nome").fill("José da Silva");
+  await dialog.getByLabel("E-mail").fill(email);
+  await dialog.getByRole("button", { name: "Gerar" }).click();
+  const password = await dialog.getByLabel("Senha inicial").inputValue();
+  expect(password).toMatch(/^Jose\.silva@\d{4}$/);
+  await expect(dialog.getByLabel("Exigir troca no primeiro acesso")).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Criar usuário" }).click();
+  await expect(dialog).toBeHidden();
+
+  await logout(page);
+  await login(page, email, password);
+  await expect(page).toHaveURL("/");
+  await expect(profileButton(page)).toContainText("José da Silva");
+});
+
 test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) => {
   await loginAsAdmin(page);
   await createUser(page, {
@@ -54,7 +75,33 @@ test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) 
   await expect(page).not.toHaveURL(/userId=/);
 });
 
-test("reset de senha: a pessoa entra com a temporária e é obrigada a trocar", async ({ page }) => {
+test("drawer: admin troca o e-mail e a pessoa entra com o novo", async ({ page }) => {
+  await loginAsAdmin(page);
+  const email = uniqueEmail("elisa");
+  const newEmail = uniqueEmail("elisa-nova");
+  await createUser(page, { fullName: "Elisa Email", email, password: "inicial-123" });
+
+  await (await findUserRow(page, "Elisa Email")).click();
+  const drawer = page.getByRole("dialog", { name: "Elisa Email" });
+  await drawer.getByLabel("E-mail").fill(USER.email);
+  await drawer.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(drawer.getByText("Já existe um usuário com este e-mail.")).toBeVisible();
+
+  await drawer.getByLabel("E-mail").fill(newEmail);
+  await drawer.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByText("Alterações salvas")).toBeVisible();
+  await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText("E-mail alterado");
+  await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText(
+    `${email} para ${newEmail}`,
+  );
+
+  await page.keyboard.press("Escape");
+  await logout(page);
+  await login(page, newEmail, "inicial-123");
+  await expect(page).toHaveURL("/");
+});
+
+test("reset de senha com troca exigida: a pessoa entra e é obrigada a trocar", async ({ page }) => {
   await loginAsAdmin(page);
   const email = uniqueEmail("carla");
   await createUser(page, { fullName: "Carla Reset", email, password: "inicial-123" });
@@ -62,11 +109,16 @@ test("reset de senha: a pessoa entra com a temporária e é obrigada a trocar", 
   await (await findUserRow(page, "Carla Reset")).click();
   const drawer = page.getByRole("dialog", { name: "Carla Reset" });
   await drawer.getByRole("button", { name: "Resetar senha" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Resetar senha" }).click();
-  const temporary = (await page.getByTestId("temporary-password").textContent())!.trim();
-  expect(temporary).toHaveLength(12);
-  await page.getByRole("button", { name: "Entendi" }).click();
-  await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText("Senha resetada");
+  const dialog = page.getByRole("dialog", { name: "Resetar senha" });
+  await dialog.getByRole("button", { name: "Gerar" }).click();
+  const temporary = await dialog.getByLabel("Senha nova").inputValue();
+  expect(temporary).toMatch(/^Carla\.reset@\d{4}$/);
+  await dialog.getByLabel("Exigir troca no próximo acesso").check();
+  await dialog.getByRole("button", { name: "Resetar senha" }).click();
+  await expect(dialog).toBeHidden();
+  const history = drawer.getByRole("list", { name: "Histórico" });
+  await expect(history).toContainText("Senha resetada");
+  await expect(history).toContainText("Troca exigida no próximo acesso");
 
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
@@ -78,9 +130,12 @@ test("reset de senha: a pessoa entra com a temporária e é obrigada a trocar", 
   await page.goto("/");
   await expect(page).toHaveURL("/change-password");
 
+  // As senhas abrem visíveis e não há confirmação da nova.
+  await expect(page.getByLabel("Senha atual")).toHaveAttribute("type", "text");
+  await expect(page.getByLabel("Nova senha", { exact: true })).toHaveAttribute("type", "text");
+  await expect(page.getByLabel("Confirme a nova senha")).toHaveCount(0);
   await page.getByLabel("Senha atual").fill(temporary);
   await page.getByLabel("Nova senha", { exact: true }).fill("nova-senha-123");
-  await page.getByLabel("Confirme a nova senha").fill("nova-senha-123");
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
@@ -95,14 +150,10 @@ test("desativar derruba a sessão aberta da pessoa em outro navegador", async ({
   const email = uniqueEmail("davi");
   await createUser(page, { fullName: "Davi Ativo", email, password: "inicial-123" });
 
-  // A pessoa entra em outro navegador e troca a senha inicial.
+  // A pessoa entra em outro navegador.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await login(otherPage, email, "inicial-123");
-  await otherPage.getByLabel("Senha atual").fill("inicial-123");
-  await otherPage.getByLabel("Nova senha", { exact: true }).fill("nova-senha-123");
-  await otherPage.getByLabel("Confirme a nova senha").fill("nova-senha-123");
-  await otherPage.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(otherPage).toHaveURL("/");
 
   await (await findUserRow(page, "Davi Ativo")).click();

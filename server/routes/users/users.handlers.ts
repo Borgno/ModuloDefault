@@ -39,6 +39,6 @@ export const createPasswordResetHandler: RouteHandler<
   typeof createPasswordResetRoute,
   HonoEnv
 > = async (c) => {
-  const reset = await resetPassword(c.get("user").id, c.req.valid("param").id);
-  return c.json(reset, 201);
+  const user = await resetPassword(c.get("user").id, c.req.valid("param").id, c.req.valid("json"));
+  return c.json(user, 201);
 };

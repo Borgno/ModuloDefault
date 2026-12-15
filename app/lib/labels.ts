@@ -8,6 +8,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "user.created": "Usuário criado",
   "user.updated": "Nome alterado",
+  "user.emailChanged": "E-mail alterado",
   "user.roleChanged": "Cargo alterado",
   "user.deactivated": "Usuário desativado",
   "user.activated": "Usuário reativado",

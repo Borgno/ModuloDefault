@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { PageHeader } from "~/components/layout/PageHeader";
 import { FormField } from "~/components/patterns/FormField";
+import { PasswordInput } from "~/components/patterns/PasswordInput";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -126,9 +127,8 @@ function PasswordForm() {
         error={errors.currentPassword?.message}
       >
         {(props) => (
-          <Input
+          <PasswordInput
             {...props}
-            type="password"
             autoComplete="current-password"
             {...form.register("currentPassword")}
           />
@@ -136,12 +136,7 @@ function PasswordForm() {
       </FormField>
       <FormField id="profile-newPassword" label="Nova senha" error={errors.newPassword?.message}>
         {(props) => (
-          <Input
-            {...props}
-            type="password"
-            autoComplete="new-password"
-            {...form.register("newPassword")}
-          />
+          <PasswordInput {...props} autoComplete="new-password" {...form.register("newPassword")} />
         )}
       </FormField>
       <FormField
@@ -150,9 +145,8 @@ function PasswordForm() {
         error={errors.confirmPassword?.message}
       >
         {(props) => (
-          <Input
+          <PasswordInput
             {...props}
-            type="password"
             autoComplete="new-password"
             {...form.register("confirmPassword")}
           />

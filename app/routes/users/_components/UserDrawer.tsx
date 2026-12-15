@@ -18,13 +18,8 @@ import { formatDateTime } from "~/lib/format";
 import { applyApiErrors } from "~/lib/forms";
 import { ROLE_LABELS } from "~/lib/labels";
 import type { User } from "~/types/user";
-import {
-  useResetPassword,
-  useUpdateUser,
-  userQuery,
-  type UpdateUserInput,
-} from "../_hooks/users.queries";
-import { TemporaryPasswordDialog } from "./TemporaryPasswordDialog";
+import { useUpdateUser, userQuery, type UpdateUserInput } from "../_hooks/users.queries";
+import { ResetPasswordDialog } from "./ResetPasswordDialog";
 import { RoleBadge, StatusBadge } from "./UserBadges";
 import { UserHistory } from "./UserHistory";
 import { editUserSchema } from "./userForm";
@@ -40,24 +35,25 @@ function EditForm({ user, isSelf }: { user: User; isSelf: boolean }) {
   const mutation = useUpdateUser(user.id);
   const form = useForm<EditValues>({
     resolver: zodResolver(editUserSchema),
-    defaultValues: { fullName: user.fullName, role: user.role },
+    defaultValues: { email: user.email, fullName: user.fullName, role: user.role },
   });
   const { errors, isDirty, dirtyFields } = form.formState;
 
   // Quando o usuário muda por fora (outra aba, desativação), o formulário acompanha.
   useEffect(() => {
-    form.reset({ fullName: user.fullName, role: user.role });
-  }, [form, user.fullName, user.role]);
+    form.reset({ email: user.email, fullName: user.fullName, role: user.role });
+  }, [form, user.email, user.fullName, user.role]);
 
   const onSubmit = form.handleSubmit((values) => {
     const patch: UpdateUserInput = {};
+    if (dirtyFields.email) patch.email = values.email;
     if (dirtyFields.fullName) patch.fullName = values.fullName;
     if (dirtyFields.role) patch.role = values.role;
     mutation.mutate(patch, {
       onSuccess: () => toast.success("Alterações salvas"),
       onError: (error) => {
         if (
-          !applyApiErrors(error, form.setError, ["fullName", "role"]) &&
+          !applyApiErrors(error, form.setError, ["email", "fullName", "role"]) &&
           error instanceof ApiError
         ) {
           toast.error(error.message);
@@ -70,6 +66,11 @@ function EditForm({ user, isSelf }: { user: User; isSelf: boolean }) {
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <FormField id="edit-fullName" label="Nome" error={errors.fullName?.message}>
         {(props) => <Input {...props} {...form.register("fullName")} />}
+      </FormField>
+      <FormField id="edit-email" label="E-mail" error={errors.email?.message}>
+        {(props) => (
+          <Input {...props} type="email" autoComplete="off" {...form.register("email")} />
+        )}
       </FormField>
       <FormField
         id="edit-role"
@@ -105,21 +106,7 @@ function EditForm({ user, isSelf }: { user: User; isSelf: boolean }) {
 function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
   const confirm = useConfirm();
   const update = useUpdateUser(user.id);
-  const reset = useResetPassword(user.id);
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
-
-  async function handleReset() {
-    const ok = await confirm({
-      title: "Resetar senha?",
-      description: `${user.fullName} sai de todas as sessões abertas e troca a senha no próximo acesso.`,
-      confirmLabel: "Resetar senha",
-    });
-    if (!ok) return;
-    reset.mutate(undefined, {
-      onSuccess: ({ temporaryPassword }) => setTemporaryPassword(temporaryPassword),
-      onError: (error) => error instanceof ApiError && toast.error(error.message),
-    });
-  }
+  const [resetOpen, setResetOpen] = useState(false);
 
   async function handleToggleActive() {
     const deactivating = user.active;
@@ -149,7 +136,7 @@ function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant="outline" onClick={handleReset} disabled={reset.isPending}>
+      <Button variant="outline" onClick={() => setResetOpen(true)}>
         <KeyRound />
         Resetar senha
       </Button>
@@ -163,10 +150,7 @@ function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
           {user.active ? "Desativar" : "Reativar"}
         </Button>
       )}
-      <TemporaryPasswordDialog
-        password={temporaryPassword}
-        onClose={() => setTemporaryPassword(null)}
-      />
+      <ResetPasswordDialog user={user} open={resetOpen} onOpenChange={setResetOpen} />
     </div>
   );
 }
