@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { FormAlert, FormField } from "~/components/patterns/FormField";
@@ -10,6 +10,8 @@ import { ApiError } from "~/lib/api";
 import { applyApiErrors } from "~/lib/forms";
 import { ROLE_LABELS } from "~/lib/labels";
 import { useCreateUser } from "../_hooks/users.queries";
+import { canGeneratePassword, generatePassword } from "./generatePassword";
+import { MustChangePasswordField, PasswordField } from "./PasswordField";
 import { createUserSchema } from "./userForm";
 
 const ROLE_OPTIONS = [
@@ -32,9 +34,16 @@ export function CreateUserDialog({
   const mutation = useCreateUser();
   const form = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(createUserSchema),
-    defaultValues: { email: "", fullName: "", role: "user", password: "" },
+    defaultValues: {
+      email: "",
+      fullName: "",
+      role: "user",
+      password: "",
+      mustChangePassword: false,
+    },
   });
   const { errors } = form.formState;
+  const fullName = useWatch({ control: form.control, name: "fullName" });
 
   function handleOpenChange(next: boolean) {
     if (!next) {
@@ -48,7 +57,9 @@ export function CreateUserDialog({
     mutation.mutate(values, {
       onSuccess: (user) => {
         toast.success("Usuário criado", {
-          description: `${user.fullName} troca a senha no primeiro acesso.`,
+          description: user.mustChangePassword
+            ? `${user.fullName} troca a senha no primeiro acesso.`
+            : `Entregue a senha a ${user.fullName} por um canal seguro.`,
         });
         handleOpenChange(false);
       },
@@ -66,7 +77,7 @@ export function CreateUserDialog({
       open={open}
       onOpenChange={handleOpenChange}
       title="Novo usuário"
-      description="A pessoa entra com a senha inicial e escolhe uma nova no primeiro acesso."
+      description="A pessoa entra com o e-mail e a senha definida aqui."
       submitLabel="Criar usuário"
       isPending={mutation.isPending}
       onSubmit={onSubmit}
@@ -103,17 +114,35 @@ export function CreateUserDialog({
         id="create-password"
         label="Senha inicial"
         error={errors.password?.message}
-        hint="Ao menos 8 caracteres. Entregue à pessoa por um canal seguro."
+        hint="Ao menos 8 caracteres. Gerar usa o padrão Nome.sobrenome@1234."
       >
         {(props) => (
-          <Input
+          <PasswordField
             {...props}
-            type="password"
-            autoComplete="new-password"
+            autoComplete="off"
             {...form.register("password")}
+            canGenerate={canGeneratePassword(fullName)}
+            onGenerate={() => {
+              const password = generatePassword(form.getValues("fullName"));
+              if (password) form.setValue("password", password, { shouldValidate: true });
+            }}
+            getValue={() => form.getValues("password")}
           />
         )}
       </FormField>
+
+      <Controller
+        control={form.control}
+        name="mustChangePassword"
+        render={({ field }) => (
+          <MustChangePasswordField
+            id="create-mustChangePassword"
+            label="Exigir troca no primeiro acesso"
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+        )}
+      />
 
       {generalError && <FormAlert>{generalError}</FormAlert>}
     </FormDialog>

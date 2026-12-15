@@ -3,12 +3,13 @@ import { useState } from "react";
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 
-// Campo de senha com botão para mostrar e ocultar o que foi digitado.
+// Campo de senha com botão para mostrar e ocultar o que foi digitado. `defaultVisible` abre mostrando.
 export function PasswordInput({
   className,
+  defaultVisible = false,
   ...props
-}: Omit<React.ComponentProps<typeof Input>, "type">) {
-  const [visible, setVisible] = useState(false);
+}: Omit<React.ComponentProps<typeof Input>, "type"> & { defaultVisible?: boolean }) {
+  const [visible, setVisible] = useState(defaultVisible);
   return (
     <div className="relative">
       <Input {...props} type={visible ? "text" : "password"} className={cn("pr-12", className)} />

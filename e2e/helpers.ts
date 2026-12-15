@@ -24,7 +24,7 @@ export function uniqueEmail(prefix: string) {
 
 export async function createUser(
   page: Page,
-  user: { fullName: string; email: string; password: string },
+  user: { fullName: string; email: string; password: string; mustChangePassword?: boolean },
 ) {
   await page.goto("/users");
   await page.getByRole("button", { name: "Novo usuário" }).click();
@@ -32,6 +32,7 @@ export async function createUser(
   await dialog.getByLabel("Nome").fill(user.fullName);
   await dialog.getByLabel("E-mail").fill(user.email);
   await dialog.getByLabel("Senha inicial").fill(user.password);
+  if (user.mustChangePassword) await dialog.getByLabel("Exigir troca no primeiro acesso").check();
   await dialog.getByRole("button", { name: "Criar usuário" }).click();
   await expect(dialog).toBeHidden();
 }
@@ -40,6 +41,9 @@ export async function createUser(
 // pelo teste não cai na primeira página (a lista ordena por nome): o teste busca antes de clicar.
 export async function findUserRow(page: Page, term: string) {
   await page.getByRole("searchbox", { name: "Buscar usuário" }).fill(term);
+  // A busca vai para a URL depois de uma pausa. Clicar antes disso abre o drawer, e a busca atrasada
+  // reescreve a URL e fecha o drawer.
+  await expect(page).toHaveURL(/[?&]search=/);
   const row = page.getByRole("row", { name: new RegExp(term) });
   await expect(row).toBeVisible();
   return row;
@@ -89,7 +93,7 @@ export const shownNotifications = (page: Page) =>
     ).__shown.map((n) => ({ title: n.title, body: n.options.body, tag: n.options.tag })),
   ) as Promise<Shown[]>;
 
-// Pessoa nova, já com a senha inicial trocada, num navegador próprio.
+// Pessoa nova, com senha definitiva, num navegador próprio.
 export async function newPerson(browser: Browser, admin: Page, name: string, fake = true) {
   const email = uniqueEmail(name.toLowerCase().replace(/\W/g, ""));
   await createUser(admin, { fullName: name, email, password: "inicial-123" });
@@ -97,10 +101,6 @@ export async function newPerson(browser: Browser, admin: Page, name: string, fak
   if (fake) await context.addInitScript(FAKE_NOTIFICATIONS);
   const page = await context.newPage();
   await login(page, email, "inicial-123");
-  await page.getByLabel("Senha atual").fill("inicial-123");
-  await page.getByLabel("Nova senha", { exact: true }).fill("nova-senha-123");
-  await page.getByLabel("Confirme a nova senha").fill("nova-senha-123");
-  await page.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(page).toHaveURL("/");
   return { context, page };
 }

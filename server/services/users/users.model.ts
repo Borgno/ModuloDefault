@@ -39,7 +39,13 @@ export type NewUser = {
 export type UserPatch = Partial<
   Pick<
     UserRecord,
-    "fullName" | "role" | "active" | "mustChangePassword" | "sessionVersion" | "lastLoginAt"
+    | "email"
+    | "fullName"
+    | "role"
+    | "active"
+    | "mustChangePassword"
+    | "sessionVersion"
+    | "lastLoginAt"
   >
 >;
 

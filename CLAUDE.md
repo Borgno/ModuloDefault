@@ -81,6 +81,11 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 - Toda mudança que um admin precise rastrear grava `recordAudit()` no service.
 - Usuário com `mustChangePassword` só acessa `GET /me` e `PUT /me/password`; o resto responde `403`
   `PASSWORD_CHANGE_REQUIRED`.
+- A senha da criação e do reset é definida pelo admin, digitada ou gerada no padrão `Nome.sobrenome@1234`
+  (`generatePassword.ts`). As duas rotas recebem `mustChangePassword`, com padrão `false`: sem ele a senha é
+  definitiva. O audit (`user.created`, `user.passwordReset`) grava o flag.
+- O e-mail só muda pelo admin (`PATCH /users/{id}`), com `409 EMAIL_TAKEN` e audit `user.emailChanged`. O
+  `PATCH /me` não aceita e-mail.
 - Erros de contrato de uma rota são declarados com `...problemResponses(401, 422)`.
 
 ### Notificações

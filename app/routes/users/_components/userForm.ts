@@ -16,14 +16,23 @@ export const passwordSchema = z
 
 export const roleSchema = z.enum(["admin", "user"]);
 
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Informe um e-mail válido."));
+
 export const createUserSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email("Informe um e-mail válido.")),
+  email: emailSchema,
   fullName: fullNameSchema,
   role: roleSchema,
   password: passwordSchema,
+  mustChangePassword: z.boolean(),
 });
 
 export const editUserSchema = z.object({
+  email: emailSchema,
   fullName: fullNameSchema,
   role: roleSchema,
+});
+
+export const resetPasswordSchema = z.object({
+  password: passwordSchema,
+  mustChangePassword: z.boolean(),
 });

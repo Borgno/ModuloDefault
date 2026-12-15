@@ -51,6 +51,12 @@ export const ListUsersQuerySchema = PageQuerySchema.extend({
 
 export const UserListSchema = listSchema(UserSchema).openapi("UserList");
 
+// Sem o campo, a senha definida pelo admin é definitiva.
+const MustChangePasswordSchema = z
+  .boolean()
+  .default(false)
+  .openapi({ description: "Obriga a troca da senha no próximo login." });
+
 const FullNameSchema = z
   .string()
   .trim()
@@ -62,14 +68,14 @@ export const CreateUserSchema = z
     email: EmailSchema,
     fullName: FullNameSchema,
     role: RoleSchema,
-    password: PasswordSchema.openapi({
-      description: "Senha inicial. O usuário troca no primeiro login.",
-    }),
+    password: PasswordSchema.openapi({ description: "Senha inicial." }),
+    mustChangePassword: MustChangePasswordSchema,
   })
   .openapi("CreateUser");
 
 export const UpdateUserSchema = z
   .object({
+    email: EmailSchema.optional(),
     fullName: FullNameSchema.optional(),
     role: RoleSchema.optional(),
     active: z.boolean().optional(),
@@ -79,6 +85,7 @@ export const UpdateUserSchema = z
 
 export const PasswordResetSchema = z
   .object({
-    temporaryPassword: z.string().openapi({ description: "Mostrada uma única vez." }),
+    password: PasswordSchema.openapi({ description: "Senha nova." }),
+    mustChangePassword: MustChangePasswordSchema,
   })
   .openapi("PasswordReset");

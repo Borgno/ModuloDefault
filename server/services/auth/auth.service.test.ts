@@ -4,7 +4,13 @@ import { createUser } from "../users/users.service";
 import { findUserByLogin } from "./auth.service";
 
 async function addUser(email: string) {
-  await createUser("admin", { email, fullName: "Fulano", role: "user", password: "inicial-123" });
+  await createUser("admin", {
+    email,
+    fullName: "Fulano",
+    role: "user",
+    password: "inicial-123",
+    mustChangePassword: true,
+  });
 }
 
 describe("findUserByLogin", () => {
