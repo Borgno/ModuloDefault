@@ -65,6 +65,8 @@ test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) 
   await page.getByRole("option", { name: "Administrador" }).click();
   await drawer.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Alterações salvas")).toBeVisible();
+  // O Radix desmonta a aba inativa: o histórico só existe depois de abrir a aba.
+  await drawer.getByRole("tab", { name: "Histórico" }).click();
   await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText("Cargo alterado");
   await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText(
     "Usuário para Administrador",
@@ -73,6 +75,50 @@ test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) 
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await expect(page).not.toHaveURL(/userId=/);
+});
+
+test("drawer: a aba fica na URL, e outro usuário abre em Dados", async ({ page }) => {
+  await loginAsAdmin(page);
+  await createUser(page, {
+    fullName: "Gil Abas",
+    email: uniqueEmail("gil"),
+    password: "inicial-123",
+  });
+  await createUser(page, {
+    fullName: "Hana Abas",
+    email: uniqueEmail("hana"),
+    password: "inicial-123",
+  });
+
+  await (await findUserRow(page, "Gil Abas")).click();
+  const gil = page.getByRole("dialog", { name: "Gil Abas" });
+  await expect(gil.getByRole("tab", { name: "Dados" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).not.toHaveURL(/tab=/);
+
+  await gil.getByRole("tab", { name: "Histórico" }).click();
+  await expect(page).toHaveURL(/tab=historico/);
+  await expect(gil.getByRole("list", { name: "Histórico" })).toContainText("Usuário criado");
+
+  // Recarregar mantém a aba.
+  await page.reload();
+  await expect(gil.getByRole("tab", { name: "Histórico" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  // Voltar para a primeira aba tira o parâmetro da URL.
+  await gil.getByRole("tab", { name: "Dados" }).click();
+  await expect(page).not.toHaveURL(/tab=/);
+  await gil.getByRole("tab", { name: "Histórico" }).click();
+
+  await page.keyboard.press("Escape");
+  await expect(gil).toBeHidden();
+  await expect(page).not.toHaveURL(/userId=|tab=/);
+
+  await (await findUserRow(page, "Hana Abas")).click();
+  const hana = page.getByRole("dialog", { name: "Hana Abas" });
+  await expect(hana.getByRole("tab", { name: "Dados" })).toHaveAttribute("aria-selected", "true");
+  await expect(hana.getByLabel("Nome")).toHaveValue("Hana Abas");
 });
 
 test("drawer: admin troca o e-mail e a pessoa entra com o novo", async ({ page }) => {
@@ -90,6 +136,7 @@ test("drawer: admin troca o e-mail e a pessoa entra com o novo", async ({ page }
   await drawer.getByLabel("E-mail").fill(newEmail);
   await drawer.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Alterações salvas")).toBeVisible();
+  await drawer.getByRole("tab", { name: "Histórico" }).click();
   await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText("E-mail alterado");
   await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText(
     `${email} para ${newEmail}`,
@@ -116,6 +163,7 @@ test("reset de senha com troca exigida: a pessoa entra e é obrigada a trocar", 
   await dialog.getByLabel("Exigir troca no próximo acesso").check();
   await dialog.getByRole("button", { name: "Resetar senha" }).click();
   await expect(dialog).toBeHidden();
+  await drawer.getByRole("tab", { name: "Histórico" }).click();
   const history = drawer.getByRole("list", { name: "Histórico" });
   await expect(history).toContainText("Senha resetada");
   await expect(history).toContainText("Troca exigida no próximo acesso");
@@ -245,7 +293,7 @@ test("o botão de filtros conta os ativos e limpa todos de uma vez", async ({ pa
   await loginAsAdmin(page);
   await page.goto("/users?role=admin&active=true");
   const botao = page.getByRole("button", { name: /^Filtros/ });
-  await expect(botao).toHaveText(/^Filtros\s*2$/);
+  await expect(botao).toHaveAccessibleName("Filtros, 2 ativos");
 
   await botao.click();
   const filtros = page.getByRole("dialog", { name: "Filtros de pesquisa" });
@@ -254,8 +302,18 @@ test("o botão de filtros conta os ativos e limpa todos de uma vez", async ({ pa
 
   await filtros.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(page).not.toHaveURL(/role=|active=/);
-  await expect(botao).toHaveText("Filtros");
+  await expect(botao).toHaveAccessibleName("Filtros");
   await expect(filtros.getByRole("button", { name: "Limpar filtros" })).toBeDisabled();
+
+  // O período fica no mesmo painel, recolhido; conta como filtro e sai no "Limpar filtros".
+  await filtros.getByRole("button", { name: "Período de criação" }).click();
+  await filtros.getByLabel("Até").fill("2000-01-01");
+  const box = page.getByRole("searchbox", { name: "Buscar usuário" });
+  await expect(box).toHaveValue("ate:01/01/2000");
+  await expect(botao).toHaveAccessibleName("Filtros, 1 ativo");
+  await filtros.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(box).toHaveValue("");
+  await expect(botao).toHaveAccessibleName("Filtros");
 });
 
 test("a busca aceita campo:valor e o período escrito pelo painel", async ({ page }) => {
@@ -263,8 +321,9 @@ test("a busca aceita campo:valor e o período escrito pelo painel", async ({ pag
   await page.goto("/users");
   const box = page.getByRole("searchbox", { name: "Buscar usuário" });
 
-  // O painel insere a chave; o valor curto avisa, o completo filtra.
-  await page.getByRole("button", { name: "Campos e período da busca" }).click();
+  // O painel insere a chave; o valor curto avisa, o completo filtra. Campos e período ficam recolhidos.
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await page.getByRole("button", { name: "Campos da busca" }).click();
   await page.getByRole("button", { name: "cargo:", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(box).toHaveValue("cargo:");
@@ -276,8 +335,11 @@ test("a busca aceita campo:valor e o período escrito pelo painel", async ({ pag
   await expect(page.getByRole("row", { name: "Abrir Administrador" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "user@borgno.local" })).toHaveCount(0);
 
-  // Período no passado: ninguém foi criado antes de 2000.
-  await page.getByRole("button", { name: "Campos e período da busca" }).click();
+  // Período no passado: ninguém foi criado antes de 2000. Com `cargo:` na caixa, a seção de campos já
+  // abre aberta.
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await expect(page.getByRole("button", { name: "cargo:", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Período de criação" }).click();
   await page.getByLabel("Até").fill("2000-01-01");
   await page.keyboard.press("Escape");
   await expect(box).toHaveValue("cargo:administrador ate:01/01/2000");

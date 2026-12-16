@@ -68,13 +68,17 @@ O prefixo `_` marca o que é privado da rota: nada fora de `routes/<rota>/` impo
   vai para a API como `?search=`, com debounce. Busca e filtros ficam dentro do card da tabela.
 - **Busca com `campo:valor`.** O estado da caixa vem do `useListSearch`, que só manda o termo a partir
   de 3 caracteres. A lista passa em `search.keys` as chaves que o service aceita e, se tiver data, um
-  `periodLabel`. O botão de filtro dentro da caixa insere `chave:` e escreve `de:`/`ate:`; a caixa
-  avisa termo curto e filtro com valor curto, que o servidor descartaria em silêncio. `campo:valor` e
-  o `FilterButton` convivem: os dois viram filtro no servidor, em E.
+  `periodLabel`. O painel do `FilterButton` insere `chave:` e escreve `de:`/`ate:`; a caixa avisa
+  termo curto e filtro com valor curto, que o servidor descartaria em silêncio. `campo:valor` e os
+  filtros do `FilterButton` convivem: os dois viram filtro no servidor, em E.
 - **Filtros num botão só.** A prop `filters` do `DataTable` recebe um `FilterButton` com as `keys`
-  da URL que são filtro, e cada filtro vai num `FilterField`. O valor padrão fica fora da URL (o
-  `onChange` grava `null` ao voltar ao padrão), então filtro ativo é chave presente: daí saem o
-  contador do botão e o "Limpar filtros". Lista que não é tabela usa `ListToolbar` no topo do card.
+  da URL que são filtro, e cada filtro vai num `FilterField`. O botão é o ícone de filtro dentro da
+  caixa de busca (nada fica ao lado dela, nem no celular), e o popover junta os filtros, os campos
+  `chave:` e o período, que chegam pelo contexto do `ListToolbar` (`SearchFields.tsx`). O valor padrão
+  fica fora da URL (o `onChange` grava `null` ao voltar ao padrão), então filtro ativo é chave
+  presente: daí, mais o período preenchido, saem o número sobre o ícone e o "Limpar filtros". Lista sem
+  filtros e com campos ganha o botão do mesmo jeito. Lista que não é tabela usa `ListToolbar` no topo do
+  card.
 - **Busca global.** Ctrl+K abre o `GlobalSearch` (`app/components/layout/`) em qualquer tela
   autenticada: telas do menu que o cargo vê e registros das fontes de `app/config/search.ts`. Cada
   fonte tem `roles`, uma dica e uma query que devolve `{ id, title, detail, to }`, chamando a mesma
