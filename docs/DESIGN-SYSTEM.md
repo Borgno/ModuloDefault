@@ -66,21 +66,22 @@ Curvas de animação: `ease-ui` (hover e foco, o padrão), `ease-layout` (sideba
 
 ## Componentes
 
-| Precisa de                                       | Use                                                                               |
-| :----------------------------------------------- | :-------------------------------------------------------------------------------- |
-| Topo de tela                                     | `PageHeader` (título, descrição, ações)                                           |
-| Lista (sempre com busca; filtros dentro do card) | `DataTable` (`search` obrigatório, `filters`) + `useListParams`                   |
-| Filtros de uma lista                             | `FilterButton` (`keys` da URL) + `FilterField`; fora de tabela, `ListToolbar`     |
-| Ver e editar um registro sem sair da lista       | `EntityDrawer` + `DrawerSection`                                                  |
-| Formulário curto de criação                      | `FormDialog` + `FormField`                                                        |
-| Escolher uma opção (select)                      | `SearchableSelect`: todo select tem busca; o `Select` simples é barrado pelo lint |
-| Confirmar ação                                   | `useConfirm()`; `variant: "destructive"` quando tira acesso ou apaga              |
-| Nada para mostrar                                | `EmptyState`                                                                      |
-| Falha ao carregar                                | `ErrorState`, com "Tentar de novo". Nunca lista vazia no lugar                    |
-| Número em destaque                               | `StatCard` (`tone="warning"` para pendência)                                      |
-| Distribuição                                     | `DistributionCard` / `BarList`                                                    |
-| Status                                           | `Badge`: `default` (azul), `warning`, `destructive`, `outline`, `secondary`       |
-| Feedback de ação concluída                       | `toast.success(...)` (sonner)                                                     |
+| Precisa de                                       | Use                                                                                   |
+| :----------------------------------------------- | :------------------------------------------------------------------------------------ |
+| Topo de tela                                     | `PageHeader` (título, descrição, ações)                                               |
+| Lista (sempre com busca; filtros dentro do card) | `DataTable` (`search` obrigatório, `filters`) + `useListParams`                       |
+| Filtros de uma lista                             | `FilterButton` (ícone dentro da busca) + `FilterField`; fora de tabela, `ListToolbar` |
+| Ver e editar um registro sem sair da lista       | `EntityDrawer` + `DrawerSection`                                                      |
+| Drawer com muitas seções                         | `EntityDrawer` com `summary` (fixo) e `tabs`; contador na aba com item vencido        |
+| Formulário curto de criação                      | `FormDialog` + `FormField`                                                            |
+| Escolher uma opção (select)                      | `SearchableSelect`: todo select tem busca; o `Select` simples é barrado pelo lint     |
+| Confirmar ação                                   | `useConfirm()`; `variant: "destructive"` quando tira acesso ou apaga                  |
+| Nada para mostrar                                | `EmptyState`                                                                          |
+| Falha ao carregar                                | `ErrorState`, com "Tentar de novo". Nunca lista vazia no lugar                        |
+| Número em destaque                               | `StatCard` (`tone="warning"` para pendência)                                          |
+| Distribuição                                     | `DistributionCard` / `BarList`                                                        |
+| Status                                           | `Badge`: `default` (azul), `warning`, `destructive`, `outline`, `secondary`           |
+| Feedback de ação concluída                       | `toast.success(...)` (sonner)                                                         |
 
 Botões: `variant="default"` (outline azul, preenche no hover), `solid` (ação principal), `outline`
 (neutro), `ghost`, `destructive`, `link`. Tamanhos `sm`, `default` (h-9), `lg` e os de ícone.
@@ -132,6 +133,9 @@ Abaixo de `md` (768px) a sidebar vira a barra inferior (`MobileNav`) e:
   página passa `mobileCard` com o card dela (a gestão de usuários usa duas linhas, sem rótulos).
 - Acima dos cards fica uma linha pequena com a contagem (`countLabel`) e a ordenação, que no desktop é
   o clique no cabeçalho: "2 usuários · Nome A–Z". `sortLabels` na coluna dá o nome das duas direções.
-- O `EntityDrawer` ocupa a largura toda.
+- O `EntityDrawer` ocupa a largura toda. Com mais de duas seções, ou quando o conteúdo rola demais, ele
+  usa abas: o que se usa toda vez que o registro abre (status, ações) fica no `summary`, fixo no topo, e
+  o resto vai para `tabs`, cada aba com a largura do texto. A aba com item vencido ou faltando mostra o
+  contador (`count`, com `countLabel` para o leitor de tela), para a aba fechada não esconder o alerta.
 - Altura de tela é `h-dvh`, nunca `h-screen`: no celular o `100vh` conta a barra do navegador e
   esconde o fim da tela.

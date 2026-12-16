@@ -103,10 +103,24 @@ function EditForm({ user, isSelf }: { user: User; isSelf: boolean }) {
   );
 }
 
-function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
+// Fica na aba Dados, abaixo do formulário: não é ação de todo acesso ao registro.
+function PasswordReset({ user }: { user: User }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <DrawerSection title="Senha">
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <KeyRound />
+        Resetar senha
+      </Button>
+      <ResetPasswordDialog user={user} open={open} onOpenChange={setOpen} />
+    </DrawerSection>
+  );
+}
+
+// Desativar e reativar ficam no resumo. O admin não desativa a si mesmo.
+function ActiveToggle({ user }: { user: User }) {
   const confirm = useConfirm();
   const update = useUpdateUser(user.id);
-  const [resetOpen, setResetOpen] = useState(false);
 
   async function handleToggleActive() {
     const deactivating = user.active;
@@ -136,21 +150,14 @@ function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant="outline" onClick={() => setResetOpen(true)}>
-        <KeyRound />
-        Resetar senha
+      <Button
+        variant={user.active ? "destructive" : "outline"}
+        onClick={handleToggleActive}
+        disabled={update.isPending}
+      >
+        {user.active ? <UserX /> : <UserCheck />}
+        {user.active ? "Desativar" : "Reativar"}
       </Button>
-      {!isSelf && (
-        <Button
-          variant={user.active ? "destructive" : "outline"}
-          onClick={handleToggleActive}
-          disabled={update.isPending}
-        >
-          {user.active ? <UserX /> : <UserCheck />}
-          {user.active ? "Desativar" : "Reativar"}
-        </Button>
-      )}
-      <ResetPasswordDialog user={user} open={resetOpen} onOpenChange={setResetOpen} />
     </div>
   );
 }
@@ -158,10 +165,14 @@ function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
 type UserDrawerProps = {
   userId: string | null;
   currentUserId: string;
+  // Aba ativa, guardada pela lista em ?tab=. Null é a primeira (Dados).
+  tab: string | null;
+  onTabChange: (tab: string | null) => void;
   onClose: () => void;
 };
 
-export function UserDrawer({ userId, currentUserId, onClose }: UserDrawerProps) {
+// Resumo e desativar ficam fixos no topo; dados (com o reset de senha) e histórico vão para abas.
+export function UserDrawer({ userId, currentUserId, tab, onTabChange, onClose }: UserDrawerProps) {
   const {
     data: user,
     isLoading,
@@ -179,16 +190,7 @@ export function UserDrawer({ userId, currentUserId, onClose }: UserDrawerProps) 
       onOpenChange={(open) => !open && onClose()}
       title={user?.fullName ?? "Usuário"}
       description={user?.email}
-    >
-      {isLoading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-6 w-1/2" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => refetch()} />
-      ) : (
+      summary={
         user && (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -198,17 +200,36 @@ export function UserDrawer({ userId, currentUserId, onClose }: UserDrawerProps) 
                 Último acesso: <span className="font-mono">{formatDateTime(user.lastLoginAt)}</span>
               </span>
             </div>
-            <DrawerSection title="Dados">
-              <EditForm user={user} isSelf={isSelf} />
-            </DrawerSection>
-            <DrawerSection title="Acesso">
-              <AccessActions user={user} isSelf={isSelf} />
-            </DrawerSection>
-            <DrawerSection title="Histórico">
-              <UserHistory userId={user.id} />
-            </DrawerSection>
+            {!isSelf && <ActiveToggle user={user} />}
           </>
         )
+      }
+      tabs={
+        user && [
+          {
+            value: "dados",
+            label: "Dados",
+            content: (
+              <>
+                <EditForm user={user} isSelf={isSelf} />
+                <PasswordReset user={user} />
+              </>
+            ),
+          },
+          { value: "historico", label: "Histórico", content: <UserHistory userId={user.id} /> },
+        ]
+      }
+      activeTab={tab}
+      onTabChange={onTabChange}
+    >
+      {isLoading ? (
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-1/2" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      ) : (
+        error && <ErrorState error={error} onRetry={() => refetch()} />
       )}
     </EntityDrawer>
   );

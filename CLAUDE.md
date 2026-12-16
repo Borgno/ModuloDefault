@@ -174,13 +174,17 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
   do menu e os registros das fontes em `app/config/search.ts`. No template a fonte são os usuários;
   cada projeto troca ou soma as fontes do seu domínio, com a mesma gramática de busca da lista.
 - Toda lista é pesquisável: o `DataTable` exige `search` e mostra busca e filtros dentro do card, e a
-  rota da API aceita `?search=`. Os filtros vão num `FilterButton` (popover com contador e "Limpar
-  filtros"), cada um num `FilterField`. O valor padrão de um filtro fica fora da URL.
+  rota da API aceita `?search=`. Os filtros vão num `FilterButton`, cada um num `FilterField`: é o ícone
+  de filtro dentro da caixa de busca, com o número de ativos sobre ele, e o popover junta os filtros, os
+  campos `chave:` e o período, com "Limpar filtros". O valor padrão de um filtro fica fora da URL.
 - **Todo select tem busca:** use `SearchableSelect` (`app/components/patterns/`). O `Select` simples do
   shadcn é barrado pelo ESLint.
 - Na interface, o termo para `role` é "cargo".
 - Padrões prontos em `app/components/patterns/` (`DataTable`, `EntityDrawer`, `FormDialog`,
   `useConfirm`, `FormField`, `EmptyState`, `ErrorState`) e widgets em `app/components/widgets/`.
+- Drawer com muitas seções usa `summary` e `tabs` do `EntityDrawer` (padrão do `UserDrawer`). A aba ativa
+  fica em `?tab=`, a primeira aba fica fora da URL e abrir outro registro volta para ela. O Radix desmonta
+  a aba inativa: o e2e clica na aba antes de ler o conteúdo dela.
 - Abaixo de `md` a sidebar vira barra inferior (`MobileNav`). Confira toda tela em viewport de celular.
 - O dashboard (`app/routes/dashboard/`) muda com a role. `UserDashboard` é o ponto de troca de cada
   projeto: o que o usuário comum precisa ver ao entrar.
