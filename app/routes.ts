@@ -8,6 +8,7 @@ export default [
   layout("routes/app-layout.tsx", [
     index("routes/dashboard/route.tsx"),
     route("users", "routes/users/route.tsx"),
+    route("auditoria", "routes/auditoria/route.tsx"),
     route("chat", "routes/chat/route.tsx"),
     route("formularios", "routes/formularios/route.tsx"),
     route("formularios/novo", "routes/formularios/editor.tsx", { id: "formularios-novo" }),

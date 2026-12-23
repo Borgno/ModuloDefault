@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { changedFields } from "../../lib/changes";
 import { ApiProblem } from "../../lib/problem";
 import { parseSearch } from "../../lib/search";
 import { recordAudit } from "../audit/audit.service";
@@ -98,6 +99,7 @@ export async function createFormulario(actorId: string, input: FormularioInput) 
     action: "formulario.created",
     targetType: "formulario",
     targetId: formulario.id,
+    targetLabel: formulario.titulo,
     data: { titulo: formulario.titulo, perguntas: campos.length },
   });
   return toPublic(formulario);
@@ -109,8 +111,10 @@ export async function updateFormulario(actorId: string, id: string, input: Formu
   const before = await getRecord(id);
   const campos = validar(input);
 
-  const changes: Record<string, unknown> = {};
-  if (input.titulo !== before.titulo) changes.titulo = { from: before.titulo, to: input.titulo };
+  const changes: Record<string, unknown> = changedFields(
+    { titulo: before.titulo },
+    { titulo: input.titulo },
+  );
   if (input.descricao !== before.descricao) changes.descricao = true;
   if (!isDeepStrictEqual(campos, before.campos)) changes.campos = true;
   if (Object.keys(changes).length === 0) return toPublic(before);
@@ -125,6 +129,7 @@ export async function updateFormulario(actorId: string, id: string, input: Formu
     action: "formulario.updated",
     targetType: "formulario",
     targetId: id,
+    targetLabel: formulario.titulo,
     data: changes,
   });
   return toPublic(formulario);
@@ -138,6 +143,7 @@ export async function deleteFormulario(actorId: string, id: string) {
     action: "formulario.deleted",
     targetType: "formulario",
     targetId: id,
-    data: { titulo: before.titulo },
+    targetLabel: before.titulo,
+    data: { titulo: before.titulo, perguntas: before.campos.length },
   });
 }

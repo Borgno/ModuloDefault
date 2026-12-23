@@ -129,7 +129,7 @@ Versão e CHANGELOG saem do release-please, a partir das mensagens de commit em 
    (`admin@borgno.local` e `user@borgno.local`, senha `test1234`). Em staging e produção, gere um
    `SESSION_SECRET` novo por ambiente.
 4. Crie o secret `RELEASE_PLEASE_TOKEN` no repositório, para o PR de release rodar o CI.
-5. Apague ou adapte o que o projeto não usa: notificações, chat e formulários são opcionais. O domínio de usuários
+5. Apague ou adapte o que o projeto não usa: notificações, chat, formulários e a tela de auditoria são opcionais. O domínio de usuários
    e a sessão ficam, porque o resto depende deles. O projeto com banco reescreve os `*.store.ts` (ver
    [docs/PATTERNS/BACKEND-ARCH.md](docs/PATTERNS/BACKEND-ARCH.md)).
 
@@ -145,6 +145,12 @@ A tela Conversas é um chat entre os usuários, de duas pessoas ou em grupo, com
 resposta citada e reações. Cada pessoa marca como não lida, silencia e arquiva as próprias conversas,
 e configura no menu do perfil, separado para mensagens, grupos e avisos, se quer notificação, som e
 prévia. Detalhes em `CLAUDE.md`, seções Notificações e Conversas.
+
+## Auditoria
+
+A tela Auditoria (admin) mostra quem fez o quê, quando e o que mudou, com busca, período e filtro por tipo
+e por pessoa. Os services gravam com `recordAudit()`, e cada domínio entra na tela só registrando as
+ações e os rótulos dele. Detalhes em `CLAUDE.md`, seção Auditoria.
 
 ## Próxima etapa
 

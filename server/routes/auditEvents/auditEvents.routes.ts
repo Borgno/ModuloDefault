@@ -7,7 +7,7 @@ export const listAuditEventsRoute = createRoute({
   method: "get",
   path: "/",
   tags: ["Audit"],
-  summary: "Histórico de ações, mais recentes primeiro, filtrado por alvo na query",
+  summary: "Histórico de ações, mais recentes primeiro, filtrado por alvo, autor e busca",
   middleware: [requireAuth(), requireRole("admin")] as const,
   request: { query: ListAuditEventsQuerySchema },
   responses: {

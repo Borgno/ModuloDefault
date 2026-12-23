@@ -1,4 +1,4 @@
-import { FileText, LayoutDashboard, Users, type LucideIcon } from "lucide-react";
+import { FileText, History, LayoutDashboard, Users, type LucideIcon } from "lucide-react";
 import { MessageCircle } from "lucide-react";
 import type { Role } from "~/types/user";
 
@@ -28,7 +28,10 @@ export const NAVIGATION: NavSection[] = [
   },
   {
     title: "Administração",
-    items: [{ to: "/users", label: "Usuários", icon: Users, roles: ["admin"] }],
+    items: [
+      { to: "/auditoria", label: "Auditoria", icon: History, roles: ["admin"] },
+      { to: "/users", label: "Usuários", icon: Users, roles: ["admin"] },
+    ],
   },
 ];
 
