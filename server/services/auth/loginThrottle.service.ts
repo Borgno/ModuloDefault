@@ -2,25 +2,42 @@
 // adivinhação) e por IP (freia quem testa muitas contas). Sucesso zera a chave do e-mail.
 const WINDOW_MS = 15 * 60 * 1000;
 const LIMITS = { email: 5, ip: 20 };
+// A cada tantos buckets criados, varre e remove os vencidos. Sem isso, um script com e-mails
+// aleatórios faz o mapa crescer até o processo reiniciar.
+const SWEEP_EVERY = 100;
 
 type Bucket = { failures: number; resetAt: number };
 const buckets = new Map<string, Bucket>();
+let createdSinceSweep = 0;
+
+function sweep(now: number) {
+  for (const [key, current] of buckets) {
+    if (current.resetAt <= now) buckets.delete(key);
+  }
+  createdSinceSweep = 0;
+}
+
+function activeBucket(key: string, now: number) {
+  const current = buckets.get(key);
+  return current && current.resetAt > now ? current : undefined;
+}
 
 function bucket(key: string, now: number) {
-  const current = buckets.get(key);
-  if (current && current.resetAt > now) return current;
+  const current = activeBucket(key, now);
+  if (current) return current;
+  if (++createdSinceSweep >= SWEEP_EVERY) sweep(now);
   const fresh = { failures: 0, resetAt: now + WINDOW_MS };
   buckets.set(key, fresh);
   return fresh;
 }
 
-// Segundos até liberar, ou null se ainda pode tentar.
+// Segundos até liberar, ou null se ainda pode tentar. Só lê: consultar não cria bucket.
 export function retryAfterSeconds(email: string, ip: string, now = Date.now()): number | null {
-  const byEmail = bucket(`email:${email}`, now);
-  const byIp = bucket(`ip:${ip}`, now);
+  const byEmail = activeBucket(`email:${email}`, now);
+  const byIp = activeBucket(`ip:${ip}`, now);
   const blocked = [
-    byEmail.failures >= LIMITS.email ? byEmail.resetAt : 0,
-    byIp.failures >= LIMITS.ip ? byIp.resetAt : 0,
+    byEmail && byEmail.failures >= LIMITS.email ? byEmail.resetAt : 0,
+    byIp && byIp.failures >= LIMITS.ip ? byIp.resetAt : 0,
   ];
   const until = Math.max(...blocked);
   return until > now ? Math.ceil((until - now) / 1000) : null;
@@ -37,4 +54,10 @@ export function recordSuccess(email: string) {
 
 export function resetLoginThrottle() {
   buckets.clear();
+  createdSinceSweep = 0;
+}
+
+// Só para teste: quantos buckets estão guardados.
+export function loginThrottleSize() {
+  return buckets.size;
 }
