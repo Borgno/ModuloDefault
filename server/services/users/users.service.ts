@@ -60,6 +60,20 @@ export async function userNames(ids: Iterable<string>) {
   return new Map(users.map((user) => [user.id, user.fullName]));
 }
 
+// Ids de quem casa com o texto (nome ou e-mail), para outra lista buscar por pessoa. O texto já vem
+// normalizado do parseSearch.
+export async function searchUserIds(text: string) {
+  const { data } = await usersStore.list({
+    text,
+    filters: [],
+    period: { from: null, to: null },
+    sort: "fullName",
+    page: 1,
+    pageSize: 1000,
+  });
+  return data.map((user) => user.id);
+}
+
 async function insertUser(input: {
   email: string;
   fullName: string;
@@ -133,6 +147,7 @@ export async function createUser(
     action: "user.created",
     targetType: "user",
     targetId: user.id,
+    targetLabel: user.fullName,
     data: { email: user.email, role: user.role },
   });
   return toPublicUser(user);
@@ -178,6 +193,7 @@ export async function updateUser(
       action: "user.updated",
       targetType: "user",
       targetId: id,
+      targetLabel: user.fullName,
       data: { from: before.fullName, to: user.fullName },
     });
   }
@@ -187,6 +203,7 @@ export async function updateUser(
       action: "user.roleChanged",
       targetType: "user",
       targetId: id,
+      targetLabel: user.fullName,
       data: { from: before.role, to: user.role },
     });
   }
@@ -196,6 +213,7 @@ export async function updateUser(
       action: user.active ? "user.activated" : "user.deactivated",
       targetType: "user",
       targetId: id,
+      targetLabel: user.fullName,
     });
   }
 
@@ -234,7 +252,13 @@ export async function resetPassword(actorId: string, id: string) {
     mustChangePassword: true,
     sessionVersion: user.sessionVersion + 1,
   });
-  await recordAudit({ actorId, action: "user.passwordReset", targetType: "user", targetId: id });
+  await recordAudit({
+    actorId,
+    action: "user.passwordReset",
+    targetType: "user",
+    targetId: id,
+    targetLabel: user.fullName,
+  });
   return { temporaryPassword };
 }
 
@@ -273,6 +297,7 @@ export async function changeOwnPassword(
     action: "user.passwordChanged",
     targetType: "user",
     targetId: userId,
+    targetLabel: user.fullName,
   });
   return updated.sessionVersion;
 }

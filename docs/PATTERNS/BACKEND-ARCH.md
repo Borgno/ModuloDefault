@@ -221,7 +221,7 @@ O `404` sai do service como `ApiProblem` e vira Problem Details no error handler
 | Handler (status, header, cookie)        | `routes/<dominio>/<dominio>.handlers.ts`                      |
 | Schema Zod do domínio                   | `routes/<dominio>/<dominio>.schemas.ts`                       |
 | Paginação, ordenação                    | `schemas/common.ts`                                           |
-| Registro de audit                       | `recordAudit()` no service, na mesma operação                 |
+| Registro de audit                       | `recordAudit()` no service; ações em `AUDIT_ACTIONS`          |
 | Lógica transversal (auth, permissão)    | `middleware/`                                                 |
 
 ## Como a Regra de Ouro é garantida

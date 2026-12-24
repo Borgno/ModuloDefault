@@ -133,6 +133,35 @@ Gates antes de dar uma tarefa por concluída: `lint`, `lint:api`, `format:check`
 - As mensagens ficam no cache do TanStack Query por conversa (`app/lib/chat/chat.queries.ts`); o
   stream acrescenta as novas, e voltar à conversa mantém as páginas antigas já carregadas.
 
+### Auditoria
+
+- Uma trilha só para todo o sistema: `recordAudit()` (`server/services/audit/`), a rota `/auditEvents`
+  e a tela `app/routes/auditoria/`, só de admin. O histórico no drawer do usuário lê a mesma trilha.
+- Domínio novo entra em dois registros, sem mexer na tela: as ações em `AUDIT_ACTIONS`
+  (`server/services/audit/audit.model.ts`) e os rótulos de ação, campo e valor em `AUDIT_TARGETS`
+  (`app/config/audit.ts`). Módulo que o projeto não usa sai dos dois.
+- `targetLabel` é o nome do registro na hora da ação: a trilha continua legível, e a busca acha, depois
+  de renomeado ou apagado. A busca olha também o nome e o e-mail de quem fez.
+- `data` aceita `{ campo: { from, to } }` (use `changedFields`, de `server/lib/changes.ts`),
+  `{ campo: true }` quando o conteúdo é grande ou sensível, `{ from, to }` do campo da ação, e valor solto
+  como dado do registro. Senha e segredo nunca entram.
+- Projeto que não quer a tela apaga `app/routes/auditoria/`, a rota e o item do menu. O `recordAudit` e a
+  rota da API ficam, porque usuários dependem deles.
+
+### Formulários
+
+- Criador de formulários (`server/services/formularios/`, rota `/formularios`, telas
+  `app/routes/formularios/`), trazido do editor do ModuloForms. Todo usuário com sessão gerencia.
+  O formulário é título, descrição em HTML (`RichTextEditor`, tiptap) e a árvore `campos`: pergunta
+  principal, e opção de caixa de seleção ou lista que abre perguntas condicionais, um nível só.
+- O `id` de cada pergunta nasce no editor e não muda: é a chave da resposta. `normalizarCampos`
+  recusa id repetido na árvore e escolha sem opção, e tira o que não vale para o tipo.
+- Link público, rota de respostas, anexos e retenção ficam no projeto. Para responder, o projeto usa
+  `PerguntaPublica` e `respostas.ts` de `app/components/formulario/` (o mesmo que a pré-visualização
+  usa), e confere de novo no servidor dele: `erroDeFormato` está em
+  `server/services/formularios/formatos.ts`.
+- `RichTextView` mostra a descrição por lista de permissão de tags, nunca `dangerouslySetInnerHTML`.
+
 ### Frontend: sessão e dados
 
 - `app/lib/api.ts` é a única camada de fetch. Ela lança `ApiError` com o Problem Details, e
