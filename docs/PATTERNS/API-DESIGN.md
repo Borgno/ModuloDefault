@@ -55,7 +55,6 @@ no CI (`bun run lint:api`): rota fora do padrão quebra o build.
 | `405`  | path existe, método não. Com header `Allow`                                   |
 | `409`  | conflito com o estado atual (e-mail já usado, admin tirando o próprio acesso) |
 | `422`  | corpo ou query válidos como JSON, mas fora das regras                         |
-| `429`  | excesso de tentativas. Com header `Retry-After`                               |
 | `500`  | erro inesperado. Sem detalhe interno no corpo                                 |
 
 ## Formato de erro

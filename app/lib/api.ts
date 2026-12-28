@@ -85,7 +85,17 @@ async function send<T>(method: string, path: string, { body, signal }: RequestOp
     throw new ApiError(
       isProblem(data)
         ? data
-        : { type: "about:blank", title: res.statusText, status: res.status, code: "HTTP_ERROR" },
+        : {
+            type: "about:blank",
+            title: res.statusText,
+            status: res.status,
+            code: "HTTP_ERROR",
+            // O rate limit é da borda (Traefik), que responde texto puro em vez de Problem Details.
+            detail:
+              res.status === 429
+                ? "Muitas tentativas. Aguarde um pouco e tente de novo."
+                : undefined,
+          },
     );
   }
 
