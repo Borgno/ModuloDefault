@@ -18,13 +18,8 @@ import { formatDateTime } from "~/lib/format";
 import { applyApiErrors } from "~/lib/forms";
 import { ROLE_LABELS } from "~/lib/labels";
 import type { User } from "~/types/user";
-import {
-  useResetPassword,
-  useUpdateUser,
-  userQuery,
-  type UpdateUserInput,
-} from "../_hooks/users.queries";
-import { TemporaryPasswordDialog } from "./TemporaryPasswordDialog";
+import { useUpdateUser, userQuery, type UpdateUserInput } from "../_hooks/users.queries";
+import { ResetPasswordDialog } from "./ResetPasswordDialog";
 import { RoleBadge, StatusBadge } from "./UserBadges";
 import { UserHistory } from "./UserHistory";
 import { editUserSchema } from "./userForm";
@@ -40,24 +35,25 @@ function EditForm({ user, isSelf }: { user: User; isSelf: boolean }) {
   const mutation = useUpdateUser(user.id);
   const form = useForm<EditValues>({
     resolver: zodResolver(editUserSchema),
-    defaultValues: { fullName: user.fullName, role: user.role },
+    defaultValues: { email: user.email, fullName: user.fullName, role: user.role },
   });
   const { errors, isDirty, dirtyFields } = form.formState;
 
   // Quando o usuário muda por fora (outra aba, desativação), o formulário acompanha.
   useEffect(() => {
-    form.reset({ fullName: user.fullName, role: user.role });
-  }, [form, user.fullName, user.role]);
+    form.reset({ email: user.email, fullName: user.fullName, role: user.role });
+  }, [form, user.email, user.fullName, user.role]);
 
   const onSubmit = form.handleSubmit((values) => {
     const patch: UpdateUserInput = {};
+    if (dirtyFields.email) patch.email = values.email;
     if (dirtyFields.fullName) patch.fullName = values.fullName;
     if (dirtyFields.role) patch.role = values.role;
     mutation.mutate(patch, {
       onSuccess: () => toast.success("Alterações salvas"),
       onError: (error) => {
         if (
-          !applyApiErrors(error, form.setError, ["fullName", "role"]) &&
+          !applyApiErrors(error, form.setError, ["email", "fullName", "role"]) &&
           error instanceof ApiError
         ) {
           toast.error(error.message);
@@ -70,6 +66,11 @@ function EditForm({ user, isSelf }: { user: User; isSelf: boolean }) {
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <FormField id="edit-fullName" label="Nome" error={errors.fullName?.message}>
         {(props) => <Input {...props} {...form.register("fullName")} />}
+      </FormField>
+      <FormField id="edit-email" label="E-mail" error={errors.email?.message}>
+        {(props) => (
+          <Input {...props} type="email" autoComplete="off" {...form.register("email")} />
+        )}
       </FormField>
       <FormField
         id="edit-role"
@@ -102,24 +103,24 @@ function EditForm({ user, isSelf }: { user: User; isSelf: boolean }) {
   );
 }
 
-function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
+// Fica na aba Dados, abaixo do formulário: não é ação de todo acesso ao registro.
+function PasswordReset({ user }: { user: User }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <DrawerSection title="Senha">
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <KeyRound />
+        Resetar senha
+      </Button>
+      <ResetPasswordDialog user={user} open={open} onOpenChange={setOpen} />
+    </DrawerSection>
+  );
+}
+
+// Desativar e reativar ficam no resumo. O admin não desativa a si mesmo.
+function ActiveToggle({ user }: { user: User }) {
   const confirm = useConfirm();
   const update = useUpdateUser(user.id);
-  const reset = useResetPassword(user.id);
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
-
-  async function handleReset() {
-    const ok = await confirm({
-      title: "Resetar senha?",
-      description: `${user.fullName} sai de todas as sessões abertas e troca a senha no próximo acesso.`,
-      confirmLabel: "Resetar senha",
-    });
-    if (!ok) return;
-    reset.mutate(undefined, {
-      onSuccess: ({ temporaryPassword }) => setTemporaryPassword(temporaryPassword),
-      onError: (error) => error instanceof ApiError && toast.error(error.message),
-    });
-  }
 
   async function handleToggleActive() {
     const deactivating = user.active;
@@ -149,24 +150,14 @@ function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant="outline" onClick={handleReset} disabled={reset.isPending}>
-        <KeyRound />
-        Resetar senha
+      <Button
+        variant={user.active ? "destructive" : "outline"}
+        onClick={handleToggleActive}
+        disabled={update.isPending}
+      >
+        {user.active ? <UserX /> : <UserCheck />}
+        {user.active ? "Desativar" : "Reativar"}
       </Button>
-      {!isSelf && (
-        <Button
-          variant={user.active ? "destructive" : "outline"}
-          onClick={handleToggleActive}
-          disabled={update.isPending}
-        >
-          {user.active ? <UserX /> : <UserCheck />}
-          {user.active ? "Desativar" : "Reativar"}
-        </Button>
-      )}
-      <TemporaryPasswordDialog
-        password={temporaryPassword}
-        onClose={() => setTemporaryPassword(null)}
-      />
     </div>
   );
 }
@@ -174,10 +165,14 @@ function AccessActions({ user, isSelf }: { user: User; isSelf: boolean }) {
 type UserDrawerProps = {
   userId: string | null;
   currentUserId: string;
+  // Aba ativa, guardada pela lista em ?tab=. Null é a primeira (Dados).
+  tab: string | null;
+  onTabChange: (tab: string | null) => void;
   onClose: () => void;
 };
 
-export function UserDrawer({ userId, currentUserId, onClose }: UserDrawerProps) {
+// Resumo e desativar ficam fixos no topo; dados (com o reset de senha) e histórico vão para abas.
+export function UserDrawer({ userId, currentUserId, tab, onTabChange, onClose }: UserDrawerProps) {
   const {
     data: user,
     isLoading,
@@ -195,16 +190,7 @@ export function UserDrawer({ userId, currentUserId, onClose }: UserDrawerProps) 
       onOpenChange={(open) => !open && onClose()}
       title={user?.fullName ?? "Usuário"}
       description={user?.email}
-    >
-      {isLoading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-6 w-1/2" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => refetch()} />
-      ) : (
+      summary={
         user && (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -214,17 +200,36 @@ export function UserDrawer({ userId, currentUserId, onClose }: UserDrawerProps) 
                 Último acesso: <span className="font-mono">{formatDateTime(user.lastLoginAt)}</span>
               </span>
             </div>
-            <DrawerSection title="Dados">
-              <EditForm user={user} isSelf={isSelf} />
-            </DrawerSection>
-            <DrawerSection title="Acesso">
-              <AccessActions user={user} isSelf={isSelf} />
-            </DrawerSection>
-            <DrawerSection title="Histórico">
-              <UserHistory userId={user.id} />
-            </DrawerSection>
+            {!isSelf && <ActiveToggle user={user} />}
           </>
         )
+      }
+      tabs={
+        user && [
+          {
+            value: "dados",
+            label: "Dados",
+            content: (
+              <>
+                <EditForm user={user} isSelf={isSelf} />
+                <PasswordReset user={user} />
+              </>
+            ),
+          },
+          { value: "historico", label: "Histórico", content: <UserHistory userId={user.id} /> },
+        ]
+      }
+      activeTab={tab}
+      onTabChange={onTabChange}
+    >
+      {isLoading ? (
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-1/2" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      ) : (
+        error && <ErrorState error={error} onRetry={() => refetch()} />
       )}
     </EntityDrawer>
   );

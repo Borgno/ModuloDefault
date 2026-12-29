@@ -57,4 +57,23 @@ test("no celular, a lista vira cards: ordena pela linha de contagem e abre o dra
   const box = await drawer.boundingBox();
   // Medida durante a animação de entrada pode vir com fração de pixel.
   expect(box?.width).toBeCloseTo(390, 0);
+
+  // As abas cabem na largura do celular, sem rolagem lateral.
+  const tabs = drawer.getByRole("tablist");
+  await expect(drawer.getByRole("tab", { name: "Histórico" })).toBeVisible();
+  const overflow = await tabs.evaluate((list) => list.scrollWidth - list.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("no celular, o botão de filtros fica dentro da caixa de busca", async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.goto("/users");
+  const box = await page.getByRole("searchbox", { name: "Buscar usuário" }).boundingBox();
+  const filtros = await page.getByRole("button", { name: /^Filtros/ }).boundingBox();
+  expect(box && filtros).toBeTruthy();
+  // Dentro da caixa: nada sobra ao lado da busca para quebrar a linha.
+  expect(filtros!.x).toBeGreaterThanOrEqual(box!.x);
+  expect(filtros!.x + filtros!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  expect(filtros!.y).toBeGreaterThanOrEqual(box!.y);
+  expect(filtros!.y + filtros!.height).toBeLessThanOrEqual(box!.y + box!.height);
 });

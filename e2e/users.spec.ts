@@ -27,6 +27,27 @@ test("admin cria usuário e o e-mail repetido aparece no campo", async ({ page }
   await expect(dialog.getByText("Já existe um usuário com este e-mail.")).toBeVisible();
 });
 
+test("senha gerada no padrão e definitiva: a pessoa entra direto no app", async ({ page }) => {
+  await loginAsAdmin(page);
+  const email = uniqueEmail("jose");
+  await page.goto("/users");
+  await page.getByRole("button", { name: "Novo usuário" }).click();
+  const dialog = page.getByRole("dialog", { name: "Novo usuário" });
+  await dialog.getByLabel("Nome").fill("José da Silva");
+  await dialog.getByLabel("E-mail").fill(email);
+  await dialog.getByRole("button", { name: "Gerar" }).click();
+  const password = await dialog.getByLabel("Senha inicial").inputValue();
+  expect(password).toMatch(/^Jose\.silva@\d{4}$/);
+  await expect(dialog.getByLabel("Exigir troca no primeiro acesso")).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Criar usuário" }).click();
+  await expect(dialog).toBeHidden();
+
+  await logout(page);
+  await login(page, email, password);
+  await expect(page).toHaveURL("/");
+  await expect(profileButton(page)).toContainText("José da Silva");
+});
+
 test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) => {
   await loginAsAdmin(page);
   await createUser(page, {
@@ -44,6 +65,8 @@ test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) 
   await page.getByRole("option", { name: "Administrador" }).click();
   await drawer.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Alterações salvas")).toBeVisible();
+  // O Radix desmonta a aba inativa: o histórico só existe depois de abrir a aba.
+  await drawer.getByRole("tab", { name: "Histórico" }).click();
   await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText("Cargo alterado");
   await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText(
     "Usuário para Administrador",
@@ -54,7 +77,78 @@ test("drawer: trocar role aparece no histórico, e Esc fecha", async ({ page }) 
   await expect(page).not.toHaveURL(/userId=/);
 });
 
-test("reset de senha: a pessoa entra com a temporária e é obrigada a trocar", async ({ page }) => {
+test("drawer: a aba fica na URL, e outro usuário abre em Dados", async ({ page }) => {
+  await loginAsAdmin(page);
+  await createUser(page, {
+    fullName: "Gil Abas",
+    email: uniqueEmail("gil"),
+    password: "inicial-123",
+  });
+  await createUser(page, {
+    fullName: "Hana Abas",
+    email: uniqueEmail("hana"),
+    password: "inicial-123",
+  });
+
+  await (await findUserRow(page, "Gil Abas")).click();
+  const gil = page.getByRole("dialog", { name: "Gil Abas" });
+  await expect(gil.getByRole("tab", { name: "Dados" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).not.toHaveURL(/tab=/);
+
+  await gil.getByRole("tab", { name: "Histórico" }).click();
+  await expect(page).toHaveURL(/tab=historico/);
+  await expect(gil.getByRole("list", { name: "Histórico" })).toContainText("Usuário criado");
+
+  // Recarregar mantém a aba.
+  await page.reload();
+  await expect(gil.getByRole("tab", { name: "Histórico" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  // Voltar para a primeira aba tira o parâmetro da URL.
+  await gil.getByRole("tab", { name: "Dados" }).click();
+  await expect(page).not.toHaveURL(/tab=/);
+  await gil.getByRole("tab", { name: "Histórico" }).click();
+
+  await page.keyboard.press("Escape");
+  await expect(gil).toBeHidden();
+  await expect(page).not.toHaveURL(/userId=|tab=/);
+
+  await (await findUserRow(page, "Hana Abas")).click();
+  const hana = page.getByRole("dialog", { name: "Hana Abas" });
+  await expect(hana.getByRole("tab", { name: "Dados" })).toHaveAttribute("aria-selected", "true");
+  await expect(hana.getByLabel("Nome")).toHaveValue("Hana Abas");
+});
+
+test("drawer: admin troca o e-mail e a pessoa entra com o novo", async ({ page }) => {
+  await loginAsAdmin(page);
+  const email = uniqueEmail("elisa");
+  const newEmail = uniqueEmail("elisa-nova");
+  await createUser(page, { fullName: "Elisa Email", email, password: "inicial-123" });
+
+  await (await findUserRow(page, "Elisa Email")).click();
+  const drawer = page.getByRole("dialog", { name: "Elisa Email" });
+  await drawer.getByLabel("E-mail").fill(USER.email);
+  await drawer.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(drawer.getByText("Já existe um usuário com este e-mail.")).toBeVisible();
+
+  await drawer.getByLabel("E-mail").fill(newEmail);
+  await drawer.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByText("Alterações salvas")).toBeVisible();
+  await drawer.getByRole("tab", { name: "Histórico" }).click();
+  await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText("E-mail alterado");
+  await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText(
+    `${email} para ${newEmail}`,
+  );
+
+  await page.keyboard.press("Escape");
+  await logout(page);
+  await login(page, newEmail, "inicial-123");
+  await expect(page).toHaveURL("/");
+});
+
+test("reset de senha com troca exigida: a pessoa entra e é obrigada a trocar", async ({ page }) => {
   await loginAsAdmin(page);
   const email = uniqueEmail("carla");
   await createUser(page, { fullName: "Carla Reset", email, password: "inicial-123" });
@@ -62,11 +156,17 @@ test("reset de senha: a pessoa entra com a temporária e é obrigada a trocar", 
   await (await findUserRow(page, "Carla Reset")).click();
   const drawer = page.getByRole("dialog", { name: "Carla Reset" });
   await drawer.getByRole("button", { name: "Resetar senha" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Resetar senha" }).click();
-  const temporary = (await page.getByTestId("temporary-password").textContent())!.trim();
-  expect(temporary).toHaveLength(12);
-  await page.getByRole("button", { name: "Entendi" }).click();
-  await expect(drawer.getByRole("list", { name: "Histórico" })).toContainText("Senha resetada");
+  const dialog = page.getByRole("dialog", { name: "Resetar senha" });
+  await dialog.getByRole("button", { name: "Gerar" }).click();
+  const temporary = await dialog.getByLabel("Senha nova").inputValue();
+  expect(temporary).toMatch(/^Carla\.reset@\d{4}$/);
+  await dialog.getByLabel("Exigir troca no próximo acesso").check();
+  await dialog.getByRole("button", { name: "Resetar senha" }).click();
+  await expect(dialog).toBeHidden();
+  await drawer.getByRole("tab", { name: "Histórico" }).click();
+  const history = drawer.getByRole("list", { name: "Histórico" });
+  await expect(history).toContainText("Senha resetada");
+  await expect(history).toContainText("Troca exigida no próximo acesso");
 
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
@@ -78,9 +178,12 @@ test("reset de senha: a pessoa entra com a temporária e é obrigada a trocar", 
   await page.goto("/");
   await expect(page).toHaveURL("/change-password");
 
+  // As senhas abrem visíveis e não há confirmação da nova.
+  await expect(page.getByLabel("Senha atual")).toHaveAttribute("type", "text");
+  await expect(page.getByLabel("Nova senha", { exact: true })).toHaveAttribute("type", "text");
+  await expect(page.getByLabel("Confirme a nova senha")).toHaveCount(0);
   await page.getByLabel("Senha atual").fill(temporary);
   await page.getByLabel("Nova senha", { exact: true }).fill("nova-senha-123");
-  await page.getByLabel("Confirme a nova senha").fill("nova-senha-123");
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
@@ -95,14 +198,10 @@ test("desativar derruba a sessão aberta da pessoa em outro navegador", async ({
   const email = uniqueEmail("davi");
   await createUser(page, { fullName: "Davi Ativo", email, password: "inicial-123" });
 
-  // A pessoa entra em outro navegador e troca a senha inicial.
+  // A pessoa entra em outro navegador.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await login(otherPage, email, "inicial-123");
-  await otherPage.getByLabel("Senha atual").fill("inicial-123");
-  await otherPage.getByLabel("Nova senha", { exact: true }).fill("nova-senha-123");
-  await otherPage.getByLabel("Confirme a nova senha").fill("nova-senha-123");
-  await otherPage.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(otherPage).toHaveURL("/");
 
   await (await findUserRow(page, "Davi Ativo")).click();
@@ -194,7 +293,7 @@ test("o botão de filtros conta os ativos e limpa todos de uma vez", async ({ pa
   await loginAsAdmin(page);
   await page.goto("/users?role=admin&active=true");
   const botao = page.getByRole("button", { name: /^Filtros/ });
-  await expect(botao).toHaveText(/^Filtros\s*2$/);
+  await expect(botao).toHaveAccessibleName("Filtros, 2 ativos");
 
   await botao.click();
   const filtros = page.getByRole("dialog", { name: "Filtros de pesquisa" });
@@ -203,8 +302,18 @@ test("o botão de filtros conta os ativos e limpa todos de uma vez", async ({ pa
 
   await filtros.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(page).not.toHaveURL(/role=|active=/);
-  await expect(botao).toHaveText("Filtros");
+  await expect(botao).toHaveAccessibleName("Filtros");
   await expect(filtros.getByRole("button", { name: "Limpar filtros" })).toBeDisabled();
+
+  // O período fica no mesmo painel, recolhido; conta como filtro e sai no "Limpar filtros".
+  await filtros.getByRole("button", { name: "Período de criação" }).click();
+  await filtros.getByLabel("Até").fill("2000-01-01");
+  const box = page.getByRole("searchbox", { name: "Buscar usuário" });
+  await expect(box).toHaveValue("ate:01/01/2000");
+  await expect(botao).toHaveAccessibleName("Filtros, 1 ativo");
+  await filtros.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(box).toHaveValue("");
+  await expect(botao).toHaveAccessibleName("Filtros");
 });
 
 test("a busca aceita campo:valor e o período escrito pelo painel", async ({ page }) => {
@@ -212,8 +321,9 @@ test("a busca aceita campo:valor e o período escrito pelo painel", async ({ pag
   await page.goto("/users");
   const box = page.getByRole("searchbox", { name: "Buscar usuário" });
 
-  // O painel insere a chave; o valor curto avisa, o completo filtra.
-  await page.getByRole("button", { name: "Campos e período da busca" }).click();
+  // O painel insere a chave; o valor curto avisa, o completo filtra. Campos e período ficam recolhidos.
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await page.getByRole("button", { name: "Campos da busca" }).click();
   await page.getByRole("button", { name: "cargo:", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(box).toHaveValue("cargo:");
@@ -225,8 +335,11 @@ test("a busca aceita campo:valor e o período escrito pelo painel", async ({ pag
   await expect(page.getByRole("row", { name: "Abrir Administrador" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "user@borgno.local" })).toHaveCount(0);
 
-  // Período no passado: ninguém foi criado antes de 2000.
-  await page.getByRole("button", { name: "Campos e período da busca" }).click();
+  // Período no passado: ninguém foi criado antes de 2000. Com `cargo:` na caixa, a seção de campos já
+  // abre aberta.
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await expect(page.getByRole("button", { name: "cargo:", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Período de criação" }).click();
   await page.getByLabel("Até").fill("2000-01-01");
   await page.keyboard.press("Escape");
   await expect(box).toHaveValue("cargo:administrador ate:01/01/2000");

@@ -62,8 +62,20 @@ export const userHistoryQuery = (id: string) =>
       }),
   });
 
-export type CreateUserInput = { email: string; fullName: string; role: Role; password: string };
-export type UpdateUserInput = Partial<{ fullName: string; role: Role; active: boolean }>;
+export type CreateUserInput = {
+  email: string;
+  fullName: string;
+  role: Role;
+  password: string;
+  mustChangePassword: boolean;
+};
+export type UpdateUserInput = Partial<{
+  email: string;
+  fullName: string;
+  role: Role;
+  active: boolean;
+}>;
+export type ResetPasswordInput = { password: string; mustChangePassword: boolean };
 
 export function useCreateUser() {
   const queryClient = useQueryClient();
@@ -94,9 +106,11 @@ export function useUpdateUser(id: string) {
 export function useResetPassword(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<{ temporaryPassword: string }>(`/users/${id}/passwordResets`),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+    mutationFn: (input: ResetPasswordInput) => api.post<User>(`/users/${id}/passwordResets`, input),
+    onSuccess: (user) => {
+      queryClient.setQueryData(userQuery(id).queryKey, user);
+      void queryClient.invalidateQueries({ queryKey: ["users", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["userStats"] });
       void queryClient.invalidateQueries({ queryKey: userHistoryQuery(id).queryKey });
     },
   });

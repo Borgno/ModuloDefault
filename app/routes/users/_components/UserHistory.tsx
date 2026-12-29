@@ -14,6 +14,14 @@ function detail(event: AuditEvent) {
   }
   if (event.action === "user.updated" && typeof event.data.to === "string")
     return `Agora: ${event.data.to}`;
+  if (event.action === "user.emailChanged") return `${event.data.from} para ${event.data.to}`;
+  // Eventos gravados antes do campo existir ficam sem detalhe.
+  if (
+    (event.action === "user.created" || event.action === "user.passwordReset") &&
+    typeof event.data.mustChangePassword === "boolean"
+  ) {
+    return event.data.mustChangePassword ? "Troca exigida no próximo acesso" : "Senha definitiva";
+  }
   return null;
 }
 

@@ -2,7 +2,6 @@ import { ApiProblem } from "../../lib/problem";
 import { parseSearch } from "../../lib/search";
 import { recordAudit } from "../audit/audit.service";
 import { notifyUser } from "../notifications/notifications.service";
-import { generateTemporaryPassword } from "../auth/password.service";
 import type { RoleCode, UserRecord } from "./users.model";
 import { ROLES } from "./users.model";
 import { usersStore } from "./users.store";
@@ -60,6 +59,14 @@ export async function userNames(ids: Iterable<string>) {
   return new Map(users.map((user) => [user.id, user.fullName]));
 }
 
+async function assertEmailFree(email: string) {
+  if (await usersStore.findByEmail(email)) {
+    throw new ApiProblem(409, "EMAIL_TAKEN", "Já existe um usuário com este e-mail.", {
+      errors: [{ field: "email", message: "Já existe um usuário com este e-mail." }],
+    });
+  }
+}
+
 async function insertUser(input: {
   email: string;
   fullName: string;
@@ -68,11 +75,7 @@ async function insertUser(input: {
   mustChangePassword: boolean;
 }) {
   const email = normalizeEmail(input.email);
-  if (await usersStore.findByEmail(email)) {
-    throw new ApiProblem(409, "EMAIL_TAKEN", "Já existe um usuário com este e-mail.", {
-      errors: [{ field: "email", message: "Já existe um usuário com este e-mail." }],
-    });
-  }
+  await assertEmailFree(email);
   return usersStore.insert({ ...input, email, fullName: input.fullName.trim() });
 }
 
@@ -122,18 +125,24 @@ export async function listUsers(query: ListUsersQuery) {
   };
 }
 
-// O usuário criado entra com a senha definida pelo admin e troca no primeiro login.
+// O usuário criado entra com a senha definida pelo admin. Com mustChangePassword, troca no primeiro login.
 export async function createUser(
   actorId: string,
-  input: { email: string; fullName: string; role: RoleCode; password: string },
+  input: {
+    email: string;
+    fullName: string;
+    role: RoleCode;
+    password: string;
+    mustChangePassword: boolean;
+  },
 ) {
-  const user = await insertUser({ ...input, mustChangePassword: true });
+  const user = await insertUser(input);
   await recordAudit({
     actorId,
     action: "user.created",
     targetType: "user",
     targetId: user.id,
-    data: { email: user.email, role: user.role },
+    data: { email: user.email, role: user.role, mustChangePassword: user.mustChangePassword },
   });
   return toPublicUser(user);
 }
@@ -141,7 +150,7 @@ export async function createUser(
 export async function updateUser(
   actorId: string,
   id: string,
-  patch: { fullName?: string; role?: RoleCode; active?: boolean },
+  patch: { email?: string; fullName?: string; role?: RoleCode; active?: boolean },
 ) {
   const before = await getUserRecord(id);
   const losesAdmin =
@@ -159,12 +168,17 @@ export async function updateUser(
     );
   }
 
+  const email = patch.email === undefined ? undefined : normalizeEmail(patch.email);
+  const emailChanged = email !== undefined && email !== before.email;
+  if (emailChanged) await assertEmailFree(email);
+
   const fullName = patch.fullName?.trim();
   const nameChanged = fullName !== undefined && fullName !== before.fullName;
   const roleChanged = patch.role !== undefined && patch.role !== before.role;
   const activeChanged = patch.active !== undefined && patch.active !== before.active;
 
   const user = await usersStore.update(id, {
+    ...(emailChanged && { email }),
     ...(nameChanged && { fullName }),
     ...(roleChanged && { role: patch.role }),
     ...(activeChanged && { active: patch.active }),
@@ -172,6 +186,15 @@ export async function updateUser(
     ...(activeChanged && !patch.active && { sessionVersion: before.sessionVersion + 1 }),
   });
 
+  if (emailChanged) {
+    await recordAudit({
+      actorId,
+      action: "user.emailChanged",
+      targetType: "user",
+      targetId: id,
+      data: { from: before.email, to: user.email },
+    });
+  }
   if (nameChanged) {
     await recordAudit({
       actorId,
@@ -224,18 +247,27 @@ export async function updateUser(
   return toPublicUser(user);
 }
 
-// Gera uma senha temporária, obriga a troca no próximo login e derruba as sessões abertas do usuário.
-// A senha é devolvida uma única vez: o servidor só guarda o hash.
-export async function resetPassword(actorId: string, id: string) {
-  const user = await getUserRecord(id);
-  const temporaryPassword = generateTemporaryPassword();
-  await usersStore.setPassword(id, temporaryPassword);
-  await usersStore.update(id, {
-    mustChangePassword: true,
-    sessionVersion: user.sessionVersion + 1,
+// Grava a senha definida pelo admin e derruba as sessões abertas do usuário. Com mustChangePassword, a
+// pessoa troca a senha no próximo login; sem ele, a senha é definitiva.
+export async function resetPassword(
+  actorId: string,
+  id: string,
+  input: { password: string; mustChangePassword: boolean },
+) {
+  const before = await getUserRecord(id);
+  await usersStore.setPassword(id, input.password);
+  const user = await usersStore.update(id, {
+    mustChangePassword: input.mustChangePassword,
+    sessionVersion: before.sessionVersion + 1,
   });
-  await recordAudit({ actorId, action: "user.passwordReset", targetType: "user", targetId: id });
-  return { temporaryPassword };
+  await recordAudit({
+    actorId,
+    action: "user.passwordReset",
+    targetType: "user",
+    targetId: id,
+    data: { mustChangePassword: input.mustChangePassword },
+  });
+  return toPublicUser(user);
 }
 
 // --- Próprio usuário ------------------------------------------------------------------------

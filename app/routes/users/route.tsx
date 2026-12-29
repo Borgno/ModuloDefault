@@ -171,7 +171,8 @@ export default function UsersPage() {
         onRetry={() => list.refetch()}
         sort={params.sort}
         onSortChange={(sort) => set({ sort })}
-        onRowClick={(user) => set({ userId: user.id }, { resetPage: false })}
+        // Outro registro abre na primeira aba.
+        onRowClick={(user) => set({ userId: user.id, tab: null }, { resetPage: false })}
         pagination={
           list.data && {
             page: params.page,
@@ -194,7 +195,9 @@ export default function UsersPage() {
         <UserDrawer
           userId={selectedId}
           currentUserId={me.id}
-          onClose={() => set({ userId: null }, { resetPage: false })}
+          tab={searchParams.get("tab")}
+          onTabChange={(tab) => set({ tab }, { resetPage: false })}
+          onClose={() => set({ userId: null, tab: null }, { resetPage: false })}
         />
       )}
     </>
