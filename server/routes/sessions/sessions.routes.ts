@@ -14,7 +14,7 @@ export const createSessionRoute = createRoute({
       description: "Sessão criada. O cookie de sessão vem no Set-Cookie.",
       content: { "application/json": { schema: UserSchema } },
     },
-    ...problemResponses(400, 401, 403, 422, 429),
+    ...problemResponses(400, 401, 403, 422),
   },
 });
 

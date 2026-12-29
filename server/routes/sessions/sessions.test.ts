@@ -55,12 +55,11 @@ describe("POST /api/v1/sessions", () => {
     expect(await res.json()).toMatchObject({ code: "USER_INACTIVE" });
   });
 
-  it("bloqueia com 429 e Retry-After depois de 5 falhas no mesmo e-mail", async () => {
-    for (let i = 0; i < 5; i++) await login(ADMIN_EMAIL, "senha-errada");
-    const res = await login(ADMIN_EMAIL, SEED_PASSWORD);
-    expect(res.status).toBe(429);
-    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
-    expect(await res.json()).toMatchObject({ code: "TOO_MANY_ATTEMPTS" });
+  it("não trava a conta depois de várias senhas erradas", async () => {
+    for (let i = 0; i < 6; i++) {
+      expect((await login(ADMIN_EMAIL, "senha-errada")).status).toBe(401);
+    }
+    expect((await login(ADMIN_EMAIL, SEED_PASSWORD)).status).toBe(201);
   });
 
   it("responde 422 com os campos quando o corpo é inválido", async () => {

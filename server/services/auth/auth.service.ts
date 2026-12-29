@@ -2,7 +2,6 @@ import { ApiProblem } from "../../lib/problem";
 import { normalizeEmail, toPublicUser, type PublicUser } from "../users/users.service";
 import { usersStore } from "../users/users.store";
 import { dropSessionSubscriptions } from "../notifications/push.service";
-import { recordFailure, recordSuccess, retryAfterSeconds } from "./loginThrottle.service";
 import { createSessionToken, readSessionToken, type Session } from "./session.service";
 
 const INVALID_CREDENTIALS = "Usuário ou senha incorretos.";
@@ -16,27 +15,16 @@ export async function findUserByLogin(login: string) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-export async function login(input: { email: string; password: string; ip: string }) {
+export async function login(input: { email: string; password: string }) {
   const email = normalizeEmail(input.email);
-
-  const retryAfter = retryAfterSeconds(email, input.ip);
-  if (retryAfter !== null) {
-    throw new ApiProblem(429, "TOO_MANY_ATTEMPTS", "Muitas tentativas. Tente de novo mais tarde.", {
-      headers: { "Retry-After": String(retryAfter) },
-    });
-  }
-
   const user = await findUserByLogin(email);
   // E-mail inexistente também paga o custo de conferir a senha: a resposta leva o mesmo tempo nos dois
   // casos.
   const valid = await usersStore.verifyPassword(user, input.password);
 
   if (!user || !valid) {
-    recordFailure(email, input.ip);
     throw new ApiProblem(401, "INVALID_CREDENTIALS", INVALID_CREDENTIALS);
   }
-
-  recordSuccess(email);
 
   // Só quem acertou a senha descobre que a conta está desativada.
   if (!user.active) {

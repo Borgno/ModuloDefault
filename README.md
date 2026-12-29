@@ -5,8 +5,8 @@ dashboard, backend, testes, CI e deploy prontos, e com as regras de arquitetura 
 
 ## O que vem pronto
 
-- **Login** com sessão em cookie HttpOnly, limite de tentativas e troca de senha obrigatória depois de
-  um reset.
+- **Login** com sessão em cookie HttpOnly e troca de senha obrigatória depois de um reset. O limite de
+  tentativas não fica no app: é o rate limit da borda (Traefik).
 - **Gestão de usuários** (admin): lista com busca, filtros e paginação, criação, drawer de detalhe com
   edição, role, desativação, reset de senha e histórico de audit.
 - **Perfil**: nome e troca de senha.

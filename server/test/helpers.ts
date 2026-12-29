@@ -1,6 +1,5 @@
 import { createApp } from "../app";
 import { resetStore } from "../lib/memoryStore";
-import { resetLoginThrottle } from "../services/auth/loginThrottle.service";
 import { forgetSquelches } from "../services/notifications/push.service";
 import { closeAllStreams } from "../services/notifications/stream.service";
 import {
@@ -18,7 +17,6 @@ export async function setupApp() {
   resetStore();
   closeAllStreams();
   forgetSquelches();
-  resetLoginThrottle();
   await seedUsers();
   return createApp();
 }

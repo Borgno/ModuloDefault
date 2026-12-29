@@ -15,6 +15,19 @@ test("senha errada mostra o erro da API", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText("Usuário ou senha incorretos.");
 });
 
+test("rate limit da borda mostra a mensagem em português", async ({ page }) => {
+  await page.route("**/api/v1/sessions", (route) =>
+    route.fulfill({ status: 429, contentType: "text/plain", body: "Too Many Requests" }),
+  );
+  await page.goto("/login");
+  await page.getByLabel("Usuário").fill(ADMIN.email);
+  await page.getByLabel("Senha", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Muitas tentativas. Aguarde um pouco e tente de novo.",
+  );
+});
+
 test("login, sessão sobrevive ao reload, e logout encerra", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Usuário").fill(ADMIN.email);
