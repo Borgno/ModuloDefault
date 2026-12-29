@@ -11,6 +11,7 @@ import pushKey from "./pushKey";
 import pushSubscriptions from "./pushSubscriptions";
 import contacts from "./contacts";
 import conversations from "./conversations";
+import formularios from "./formularios";
 
 // Módulos montados sob /api/v1, como [path, router].
 export const modules: Array<[string, Router]> = [
@@ -26,4 +27,5 @@ export const modules: Array<[string, Router]> = [
   ["/noticeMute", noticeMute],
   ["/conversations", conversations],
   ["/contacts", contacts],
+  ["/formularios", formularios],
 ];

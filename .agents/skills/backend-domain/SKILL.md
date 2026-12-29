@@ -34,7 +34,8 @@ Procedimento operacional. O racional completo está em `docs/PATTERNS/BACKEND-AR
    busca, filtro, ordenação e paginação ficam aqui.
 3. **Service** (`<dominio>.service.ts`): regra de negócio, sem `c`. Fala com o store só pela interface
    do model (`await`), lança `ApiProblem` para inexistente (`404`) e conflito (`409`), grava
-   `recordAudit` em toda mudança que um admin precise rastrear. Para gravar, chama `update` do store
+   `recordAudit` em toda mudança que um admin precise rastrear (ações do domínio em `AUDIT_ACTIONS`, do
+   audit.model, e rótulos em `app/config/audit.ts`). Para gravar, chama `update` do store
    com o que mudou, sem alterar o registro.
 4. **Schemas** (`server/routes/<dominio>/<dominio>.schemas.ts`): `z` de `@hono/zod-openapi`, camelCase,
    `.openapi("Nome")` nos schemas de corpo. Nunca `z.any()` em resposta.
