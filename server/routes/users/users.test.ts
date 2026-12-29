@@ -117,7 +117,7 @@ describe("GET /api/v1/users", () => {
 });
 
 describe("POST /api/v1/users", () => {
-  it("cria com 201, Location, troca de senha obrigatória e audit", async () => {
+  it("cria com 201, Location, senha definitiva por padrão e audit", async () => {
     const res = await app.request("/api/v1/users", jsonRequest("POST", newUser, admin));
     expect(res.status).toBe(201);
     const body = (await res.json()) as UserBody;
@@ -126,9 +126,26 @@ describe("POST /api/v1/users", () => {
       email: "ana@borgno.local",
       role: "user",
       active: true,
-      mustChangePassword: true,
+      mustChangePassword: false,
     });
-    expect(store.auditEvents.at(-1)).toMatchObject({ action: "user.created", targetId: body.id });
+    expect(store.auditEvents.at(-1)).toMatchObject({
+      action: "user.created",
+      targetId: body.id,
+      data: { mustChangePassword: false },
+    });
+
+    // Senha definitiva: o app abre direto, sem passar pela troca.
+    const ana = await loginAs(app, newUser.email, newUser.password);
+    expect((await get("/api/v1/notifications", ana)).status).toBe(200);
+  });
+
+  it("com mustChangePassword, obriga a troca no primeiro login", async () => {
+    const res = await app.request(
+      "/api/v1/users",
+      jsonRequest("POST", { ...newUser, mustChangePassword: true }, admin),
+    );
+    expect(await res.json()).toMatchObject({ mustChangePassword: true });
+    expect(store.auditEvents.at(-1)).toMatchObject({ data: { mustChangePassword: true } });
   });
 
   it("responde 409 EMAIL_TAKEN com o campo, mesmo com maiúsculas", async () => {
@@ -205,6 +222,42 @@ describe("PATCH /api/v1/users/{id}", () => {
     }
   });
 
+  it("troca o e-mail, registra de/para no audit e o login passa a ser o novo", async () => {
+    const ana = await createAna();
+    const res = await app.request(
+      `/api/v1/users/${ana.id}`,
+      jsonRequest("PATCH", { email: "  Ana.Nova@borgno.local " }, admin),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ email: "ana.nova@borgno.local" });
+    expect(store.auditEvents.at(-1)).toMatchObject({
+      action: "user.emailChanged",
+      data: { from: "ana@borgno.local", to: "ana.nova@borgno.local" },
+    });
+    await expect(loginAs(app, "ana@borgno.local", newUser.password)).rejects.toThrow();
+    await loginAs(app, "ana.nova@borgno.local", newUser.password);
+  });
+
+  it("responde 409 EMAIL_TAKEN ao trocar para o e-mail de outro usuário", async () => {
+    const ana = await createAna();
+    const res = await app.request(
+      `/api/v1/users/${ana.id}`,
+      jsonRequest("PATCH", { email: USER_EMAIL }, admin),
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "EMAIL_TAKEN", errors: [{ field: "email" }] });
+  });
+
+  it("o mesmo e-mail não conta como troca nem gera audit", async () => {
+    const ana = await createAna();
+    const res = await app.request(
+      `/api/v1/users/${ana.id}`,
+      jsonRequest("PATCH", { email: "ANA@borgno.local" }, admin),
+    );
+    expect(res.status).toBe(200);
+    expect(store.auditEvents.at(-1)).toMatchObject({ action: "user.created" });
+  });
+
   it("responde 422 para corpo vazio", async () => {
     const ana = await createAna();
     const res = await app.request(`/api/v1/users/${ana.id}`, jsonRequest("PATCH", {}, admin));
@@ -213,26 +266,48 @@ describe("PATCH /api/v1/users/{id}", () => {
 });
 
 describe("POST /api/v1/users/{id}/passwordResets", () => {
-  it("gera senha temporária, derruba a sessão do usuário e obriga a troca", async () => {
-    const userSession = await loginAs(app, USER_EMAIL);
+  const resetUser = async (body: unknown) => {
     const target = (await findUserByEmail(USER_EMAIL))!;
-
-    const res = await app.request(
+    return app.request(
       `/api/v1/users/${target.id}/passwordResets`,
-      jsonRequest("POST", undefined, admin),
+      jsonRequest("POST", body, admin),
     );
+  };
+
+  it("grava a senha definitiva por padrão e derruba a sessão do usuário", async () => {
+    const userSession = await loginAs(app, USER_EMAIL);
+
+    const res = await resetUser({ password: "Usuario.comum@4821" });
     expect(res.status).toBe(201);
-    const { temporaryPassword } = (await res.json()) as { temporaryPassword: string };
-    expect(temporaryPassword).toHaveLength(12);
+    expect(await res.json()).toMatchObject({ email: USER_EMAIL, mustChangePassword: false });
 
     expect((await get("/api/v1/me", userSession)).status).toBe(401);
     await expect(loginAs(app, USER_EMAIL, SEED_PASSWORD)).rejects.toThrow();
 
-    const fresh = await loginAs(app, USER_EMAIL, temporaryPassword);
+    const fresh = await loginAs(app, USER_EMAIL, "Usuario.comum@4821");
+    expect(await (await get("/api/v1/me", fresh)).json()).toMatchObject({
+      mustChangePassword: false,
+    });
+    expect(store.auditEvents.at(-1)).toMatchObject({
+      action: "user.passwordReset",
+      data: { mustChangePassword: false },
+    });
+  });
+
+  it("com mustChangePassword, obriga a troca no próximo login", async () => {
+    const res = await resetUser({ password: "temporaria-123", mustChangePassword: true });
+    expect(res.status).toBe(201);
+
+    const fresh = await loginAs(app, USER_EMAIL, "temporaria-123");
     expect(await (await get("/api/v1/me", fresh)).json()).toMatchObject({
       mustChangePassword: true,
     });
-    expect(store.auditEvents.some((e) => e.action === "user.passwordReset")).toBe(true);
+    expect(store.auditEvents.at(-1)).toMatchObject({ data: { mustChangePassword: true } });
+  });
+
+  it("responde 422 sem senha ou com senha curta", async () => {
+    expect((await resetUser({})).status).toBe(422);
+    expect((await resetUser({ password: "123" })).status).toBe(422);
   });
 });
 

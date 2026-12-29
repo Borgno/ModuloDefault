@@ -58,7 +58,7 @@ export const updateUserRoute = createRoute({
   method: "patch",
   path: "/{id}",
   tags: ["Users"],
-  summary: "Edita nome e role, e desativa ou reativa ({ active: false })",
+  summary: "Edita e-mail, nome e role, e desativa ou reativa ({ active: false })",
   middleware: adminOnly,
   request: {
     params: UserIdParamSchema,
@@ -74,14 +74,18 @@ export const createPasswordResetRoute = createRoute({
   method: "post",
   path: "/{id}/passwordResets",
   tags: ["Users"],
-  summary: "Gera uma senha temporária e obriga a troca no próximo login",
+  summary:
+    "Redefine a senha, derruba as sessões abertas e, se pedido, obriga a troca no próximo login",
   middleware: adminOnly,
-  request: { params: UserIdParamSchema },
+  request: {
+    params: UserIdParamSchema,
+    body: { required: true, content: { "application/json": { schema: PasswordResetSchema } } },
+  },
   responses: {
     201: {
-      description: "Senha temporária gerada",
-      content: { "application/json": { schema: PasswordResetSchema } },
+      description: "Senha redefinida",
+      content: { "application/json": { schema: UserSchema } },
     },
-    ...problemResponses(401, 403, 404, 422),
+    ...problemResponses(400, 401, 403, 404, 422),
   },
 });

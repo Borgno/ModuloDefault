@@ -8,6 +8,7 @@ export const AUDIT_ACTIONS = {
   user: [
     "created",
     "updated",
+    "emailChanged",
     "roleChanged",
     "deactivated",
     "activated",

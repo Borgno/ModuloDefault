@@ -7,8 +7,11 @@ import type { AuditEvent } from "~/types/api";
 import { userHistoryQuery } from "../_hooks/users.queries";
 
 function detail(event: AuditEvent) {
-  const [change] = auditDetails(event).changes;
-  return change?.to ? `${change.from} para ${change.to}` : null;
+  const { changes, details } = auditDetails(event);
+  const [change] = changes;
+  if (change?.to) return `${change.from} para ${change.to}`;
+  // Eventos gravados antes do campo existir ficam sem detalhe.
+  return details.find((item) => item.field === "mustChangePassword")?.value ?? null;
 }
 
 export function UserHistory({ userId }: { userId: string }) {

@@ -29,14 +29,18 @@ export const AUDIT_TARGETS: Record<string, AuditTargetConfig> = {
     actions: {
       "user.created": { label: "Usuário criado", tone: "default" },
       "user.updated": { label: "Nome alterado", field: "fullName" },
+      "user.emailChanged": { label: "E-mail alterado", field: "email" },
       "user.roleChanged": { label: "Cargo alterado", field: "role" },
       "user.deactivated": { label: "Usuário desativado", tone: "destructive" },
       "user.activated": { label: "Usuário reativado", tone: "default" },
       "user.passwordReset": { label: "Senha resetada" },
       "user.passwordChanged": { label: "Senha trocada pelo usuário" },
     },
-    fields: { fullName: "Nome", email: "E-mail", role: "Cargo" },
-    values: { role: ROLE_LABELS },
+    fields: { fullName: "Nome", email: "E-mail", role: "Cargo", mustChangePassword: "Senha" },
+    values: {
+      role: ROLE_LABELS,
+      mustChangePassword: { true: "Troca exigida no próximo acesso", false: "Senha definitiva" },
+    },
   },
   formulario: {
     label: "Formulário",

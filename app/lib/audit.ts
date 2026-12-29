@@ -15,7 +15,7 @@ export const auditTargetLabel = (targetType: string) =>
 
 function show(value: unknown, names?: Record<string, string>): string {
   if (value === null || value === undefined || value === "") return "-";
-  if (typeof value === "boolean") return value ? "Sim" : "Não";
+  if (typeof value === "boolean") return names?.[String(value)] ?? (value ? "Sim" : "Não");
   if (typeof value === "object") return JSON.stringify(value);
   const text = String(value);
   if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return formatDateTime(text);
@@ -50,7 +50,9 @@ export function auditDetails(event: AuditEvent) {
   const details: AuditDetail[] = [];
   for (const [field, value] of Object.entries(event.data)) {
     if (isChange(value)) changes.push(change(field, value));
-    else if (value === true) changes.push({ field, label: label(field), from: "", to: null });
+    // Booleano com texto em `values` é dado do registro, não a marca de "mudou".
+    else if (value === true && !config?.values?.[field])
+      changes.push({ field, label: label(field), from: "", to: null });
     else details.push({ field, label: label(field), value: show(value, config?.values?.[field]) });
   }
   return { changes, details };

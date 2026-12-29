@@ -38,6 +38,26 @@ describe("auditDetails", () => {
     });
   });
 
+  it("booleano com texto configurado é dado do registro, não campo alterado", () => {
+    const reset = (mustChangePassword: boolean) =>
+      auditDetails(event("user.passwordReset", { mustChangePassword }));
+    expect(reset(true)).toEqual({
+      changes: [],
+      details: [
+        { field: "mustChangePassword", label: "Senha", value: "Troca exigida no próximo acesso" },
+      ],
+    });
+    expect(reset(false).details[0].value).toBe("Senha definitiva");
+  });
+
+  it("troca de e-mail tem rótulo e de/para", () => {
+    const changed = event("user.emailChanged", { from: "a@x.com", to: "b@x.com" });
+    expect(auditAction(changed).label).toBe("E-mail alterado");
+    expect(auditDetails(changed).changes).toEqual([
+      { field: "email", label: "E-mail", from: "a@x.com", to: "b@x.com" },
+    ]);
+  });
+
   it("domínio sem registro aparece com os nomes técnicos", () => {
     const unknown = event("pedido.pago", { valor: { from: null, to: 10 } });
     expect(auditAction(unknown)).toEqual({ label: "pedido.pago", tone: "outline" });
